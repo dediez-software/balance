@@ -96,6 +96,31 @@ class DeliverNotificationServiceTest extends TestCase
         $this->assertEquals('@notifications/email/notification.email.html.twig', $sent['template']);
         $this->assertIsArray($sent['params']);
         $this->assertEquals('<p>Cuerpo</p>', $sent['params']['body']);
+        $this->assertFalse($sent['params']['sentByUser']);
+    }
+
+    public function testDeliverEmailFlagsTheBodiesSentByAUser(): void
+    {
+        $repository = NotificationRepositoryMother::inMemory();
+        $emailSender = new SpyEmailSender();
+        $userRepository = new InMemoryUserRepository();
+
+        $recipient = UserMother::from(UserId::generate(), 'recipient@example.com');
+        $userRepository->add($recipient);
+
+        $sut = new DeliverNotificationService($repository, $userRepository, $emailSender);
+
+        $sut(new DeliverNotificationRequest(
+            recipientId: (string) $recipient->id(),
+            channel: NotificationChannel::Email,
+            subject: 'Asunto',
+            body: '**Cuerpo**',
+            sentBy: (string) UserId::generate(),
+        ), UserMother::adminUser());
+
+        $sent = $emailSender->sent()[0];
+        $this->assertIsArray($sent['params']);
+        $this->assertTrue($sent['params']['sentByUser']);
     }
 
     public function testDeliverEmailMarksFailedWhenRecipientNotFound(): void

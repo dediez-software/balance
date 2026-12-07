@@ -7,11 +7,15 @@ namespace App\Tests\Unit\Security\Infrastructure\Symfony\Security\ApiToken;
 use App\Security\Application\ApiToken\ApiTokenPolicy;
 use App\Security\Application\ApiToken\Authenticate\AuthenticateWithApiTokenService;
 use App\Security\Application\ApiToken\MarkAsUsed\MarkApiTokenAsUsedService;
+use App\Security\Application\User\TwoFactor\EffectiveTwoFactorMethod;
 use App\Security\Domain\Model\ApiToken\ApiTokenSecret;
+use App\Security\Domain\Model\User\TwoFactorMethod;
 use App\Security\Infrastructure\Persistence\InMemory\Repository\InMemoryApiTokenRepository;
 use App\Security\Infrastructure\Symfony\Security\ApiToken\ApiLoginAuthenticator;
 use App\Security\Infrastructure\Symfony\Security\ApiToken\ApiTokenBadge;
 use App\Security\Infrastructure\Symfony\Security\SecurityUser;
+use App\Security\Infrastructure\Symfony\Security\TwoFactor\InMemoryTotpAuthenticator;
+use App\Security\Infrastructure\Symfony\Security\TwoFactor\InMemoryTwoFactorPolicy;
 use App\Tests\Unit\Security\Domain\Model\Account\AccountRepositoryMother;
 use App\Tests\Unit\Security\Domain\Model\ApiToken\ApiTokenMother;
 use App\Tests\Unit\Security\Domain\Model\ApiToken\ApiTokenRepositoryMother;
@@ -26,6 +30,7 @@ use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Core\Exception\BadCredentialsException;
+use Symfony\Component\Security\Core\Exception\CustomUserMessageAuthenticationException;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Http\Authenticator\InteractiveAuthenticatorInterface;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
@@ -116,6 +121,45 @@ class ApiLoginAuthenticatorTest extends TestCase
         $sut->onAuthenticationSuccess(new Request(), $token, 'api_login');
 
         $this->assertNull($apiToken->lastUsedAt());
+    }
+
+    public function testValidPasswordIsRejectedWhenTheUserHasAnEffectiveTwoFactorMethod(): void
+    {
+        $this->user = new SecurityUser(UserMother::withTwoFactorMethod('two-factor@dediez.software', TwoFactorMethod::Email));
+
+        $this->expectException(CustomUserMessageAuthenticationException::class);
+        $this->expectExceptionMessage('Two-factor authentication is enabled for this user: use an API token.');
+
+        $this->checkCredentials($this->createSUT(self::PASSWORD)->authenticate(new Request()));
+    }
+
+    public function testValidPasswordIsAcceptedWithoutAnEffectiveTwoFactorMethod(): void
+    {
+        $passport = $this->createSUT(self::PASSWORD)->authenticate(new Request());
+
+        $credentials = $passport->getBadge(CustomCredentials::class);
+        $this->assertInstanceOf(CustomCredentials::class, $credentials);
+
+        $credentials->executeCustomChecker($passport->getUser());
+
+        $this->assertTrue($credentials->isResolved());
+    }
+
+    public function testValidApiTokenIsAcceptedWhenTheUserHasAnEffectiveTwoFactorMethod(): void
+    {
+        $this->user = new SecurityUser(UserMother::withTwoFactorMethod('two-factor@dediez.software', TwoFactorMethod::Email));
+
+        $secret = ApiTokenSecret::generate();
+        $this->repository->add(ApiTokenMother::withSecret($secret, $this->user->id()));
+
+        $passport = $this->createSUT($secret->plainValue())->authenticate(new Request());
+
+        $credentials = $passport->getBadge(CustomCredentials::class);
+        $this->assertInstanceOf(CustomCredentials::class, $credentials);
+
+        $credentials->executeCustomChecker($passport->getUser());
+
+        $this->assertTrue($credentials->isResolved());
     }
 
     public function testInvalidPasswordAndTokenAreRejected(): void
@@ -225,6 +269,7 @@ class ApiLoginAuthenticatorTest extends TestCase
             new MarkApiTokenAsUsedService($this->repository),
             $this->createMock(JWTTokenManagerInterface::class),
             $this->createMock(AuthenticationSuccessHandler::class),
+            new EffectiveTwoFactorMethod(new InMemoryTwoFactorPolicy(), new InMemoryTotpAuthenticator()),
         );
     }
 }

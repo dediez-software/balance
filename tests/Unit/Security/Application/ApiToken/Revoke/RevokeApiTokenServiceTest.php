@@ -60,13 +60,16 @@ class RevokeApiTokenServiceTest extends TestCase
     public function testOwnerOfTheAccountRevokesIt(): void
     {
         $repository = ApiTokenRepositoryMother::inMemory();
+        $userRepository = UserRepositoryMother::inMemory();
         $accountId = AccountId::generate();
-        $apiToken = ApiTokenMother::active(UserMother::registeredUser()->id(), $accountId);
+        $tokenOwner = UserMother::fromUsernameAndRoleAndAccount('user@example.com', Role::User, $accountId);
+        $userRepository->add($tokenOwner);
+        $apiToken = ApiTokenMother::active($tokenOwner->id(), $accountId);
         $repository->add($apiToken);
 
         $owner = UserMother::fromUsernameAndRoleAndAccount('owner@example.com', Role::Owner, $accountId);
 
-        $this->createSUT($repository)(new RevokeApiTokenRequest($apiToken->id()), $owner);
+        $this->createSUT($repository, $userRepository)(new RevokeApiTokenRequest($apiToken->id()), $owner);
 
         $this->assertTrue($apiToken->isRevoked());
         $this->assertEquals($owner->id(), $apiToken->revokedBy());

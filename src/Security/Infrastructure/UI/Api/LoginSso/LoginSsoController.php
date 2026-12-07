@@ -38,6 +38,10 @@ class LoginSsoController extends AbstractController
         UserProvider $userProvider,
         JWTTokenManagerInterface $jwtManager,
     ): JsonResponse {
+        if (!$bioscore->isEnabled()) {
+            return $this->json(['error' => 'SSO disabled.'], Response::HTTP_NOT_FOUND);
+        }
+
         try {
             $identity = $bioscore->identityFromToken($request->token);
         } catch (SsoAuthenticationFailedException) {

@@ -103,6 +103,13 @@ Feature:
         Then I am redirected to "/es/login/2fa"
         Then going to "/es/?_switch_user=other@dediez.software" redirects to "/es/login/2fa"
 
+    Scenario: A super admin cannot switch user while the verification is pending
+        Given user "superadmin@dediez.software" with role "ROLE_SUPER_ADMIN" and two factor method "Email" exists
+        And user "other@dediez.software" with role "ROLE_USER" exists
+        When I sign in with "superadmin@dediez.software" and "apassword"
+        Then I am redirected to "/es/login/2fa"
+        Then going to "/es/?_switch_user=other@dediez.software" redirects to "/es/login/2fa"
+
     Scenario: Signing out during the verification cancels it
         Given user "user@dediez.software" with two factor method "Email" exists
         When I sign in with "user@dediez.software" and "apassword"

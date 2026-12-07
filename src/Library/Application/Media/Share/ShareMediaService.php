@@ -32,9 +32,11 @@ class ShareMediaService implements CommandHandler
             throw new MediaNotFoundException($request->mediaId);
         }
 
-        $this->authorizer->denyUnlessCanDoThat($media, Action::View, $user);
+        $changesVisibility = !$media->visibility()->satisfies($request->visibility);
 
-        if (!$media->visibility()->satisfies($request->visibility)) {
+        $this->authorizer->denyUnlessCanDoThat($media, $changesVisibility ? Action::Edit : Action::View, $user);
+
+        if ($changesVisibility) {
             $media->changeVisibility($request->visibility);
 
             $this->repository->add($media);

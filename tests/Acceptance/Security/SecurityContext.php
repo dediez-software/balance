@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Acceptance\Security;
 
+use App\Library\Domain\Model\Folder\FolderId;
+use App\Library\Domain\Model\Folder\FolderRegistered;
 use App\Security\Application\EmailLog\Purge\PurgeEmailLogsRequest;
 use App\Security\Application\EmailLog\Purge\PurgeEmailLogsService;
 use App\Security\Application\User\ChangePassword\ChangePasswordRequest;
@@ -246,11 +248,30 @@ final class SecurityContext implements Context
         $this->addUserWithTwoFactorMethod($username, new UserId($id), new AccountId($account), TwoFactorMethod::from($method));
     }
 
-    private function addUserWithTwoFactorMethod(string $username, UserId $userId, ?AccountId $accountId, TwoFactorMethod $method): void
+    #[Given('user :username with role :role and two factor method :method exists')]
+    public function userWithRoleAndTwoFactorMethodExists(string $username, string $role, string $method): void
+    {
+        $this->addUserWithTwoFactorMethod($username, UserId::generate(), null, TwoFactorMethod::from($method), Role::from($role));
+    }
+
+    #[Given('user :username with role :role, id :id and two factor method :method exists')]
+    public function userWithRoleIdAndTwoFactorMethodExists(string $username, string $role, string $id, string $method): void
+    {
+        $this->addUserWithTwoFactorMethod($username, new UserId($id), null, TwoFactorMethod::from($method), Role::from($role));
+    }
+
+    #[Given('user :username with role :role, id :id of account :account and two factor method :method exists')]
+    public function userWithRoleIdOfAccountAndTwoFactorMethodExists(string $username, string $role, string $id, string $account, string $method): void
+    {
+        $this->addUserWithTwoFactorMethod($username, new UserId($id), new AccountId($account), TwoFactorMethod::from($method), Role::from($role));
+    }
+
+    private function addUserWithTwoFactorMethod(string $username, UserId $userId, ?AccountId $accountId, TwoFactorMethod $method, Role $role = Role::User): void
     {
         $user = UserMother::from(
             userId: $userId,
             username: $username,
+            role: $role,
             accountId: $accountId,
             twoFactorMethod: $method,
             totpSecret: TwoFactorMethod::Totp === $method ? InMemoryTotpAuthenticator::SECRET : null,
@@ -437,6 +458,15 @@ final class SecurityContext implements Context
         $this->getRecordedEventRepository()->add(RecordedEventMother::from(
             userId: new UserId($id),
             event: new UserLogged(new UserId($id), 'main'),
+        ));
+    }
+
+    #[Given('user with id :id has registered folder :name')]
+    public function userWithIdHasRegisteredFolder(string $id, string $name): void
+    {
+        $this->getRecordedEventRepository()->add(RecordedEventMother::from(
+            userId: new UserId($id),
+            event: new FolderRegistered(FolderId::generate(), $name),
         ));
     }
 

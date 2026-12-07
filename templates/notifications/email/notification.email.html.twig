@@ -1,5 +1,5 @@
 {% extends '@shared/layout/email.html.twig' %}
 
 {% block content %}
-    {{ body | raw }}
+    {% if sentByUser %}{{ body | md_to_html }}{% else %}{{ body | raw }}{% endif %}
 {% endblock %}

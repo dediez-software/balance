@@ -14,6 +14,7 @@ use App\Library\Infrastructure\Persistence\InMemory\Repository\InMemoryMediaRepo
 use App\Security\Application\UnauthorizedActionException;
 use App\Security\Domain\Model\Account\AccountId;
 use App\Security\Domain\Model\User\Role;
+use App\Security\Domain\Model\User\UserId;
 use App\Shared\Domain\Event\DomainEventPublisher;
 use App\Tests\Unit\Library\Application\Media\MediaAuthorizerMother;
 use App\Tests\Unit\Library\Domain\Model\Media\MediaMother;
@@ -36,7 +37,9 @@ class ShareMediaServiceTest extends TestCase
     {
         $repository = new InMemoryMediaRepository();
 
-        $media = MediaMother::uploadedMedia();
+        $user = UserMother::fromUsernameAndRole('user@dediez.software', Role::User);
+
+        $media = MediaMother::fromNameAndUploader('logo.png', $user->id());
 
         $repository->add($media);
 
@@ -44,7 +47,7 @@ class ShareMediaServiceTest extends TestCase
 
         $result = $sut(
             new ShareMediaRequest($media->id(), MediaVisibility::System),
-            UserMother::fromUsernameAndRole('user@dediez.software', Role::User),
+            $user,
         );
 
         $this->assertEquals(MediaVisibility::System, $result->visibility);
@@ -94,6 +97,59 @@ class ShareMediaServiceTest extends TestCase
             new ShareMediaRequest($media->id(), MediaVisibility::System),
             UserMother::fromUsernameAndRole('user@dediez.software', Role::User),
         );
+    }
+
+    public function testAUserWhoDidNotUploadTheFileCannotWidenItsVisibility(): void
+    {
+        $repository = new InMemoryMediaRepository();
+
+        $media = MediaMother::fromNameAndUploader('logo.png', UserId::generate());
+
+        $repository->add($media);
+
+        try {
+            $this->createSUT($repository)(
+                new ShareMediaRequest($media->id(), MediaVisibility::System),
+                UserMother::fromUsernameAndRole('user@dediez.software', Role::User),
+            );
+            $this->fail('UnauthorizedActionException was not thrown');
+        } catch (UnauthorizedActionException) {
+        }
+
+        $this->assertEquals(MediaVisibility::Account, $repository->find($media->id())?->visibility());
+    }
+
+    public function testAnOwnerCanWidenTheVisibilityOfAFileOfTheAccount(): void
+    {
+        $repository = new InMemoryMediaRepository();
+
+        $media = MediaMother::fromNameAndUploader('logo.png', UserId::generate());
+
+        $repository->add($media);
+
+        $result = $this->createSUT($repository)(
+            new ShareMediaRequest($media->id(), MediaVisibility::System),
+            UserMother::fromUsernameAndRole('owner@dediez.software', Role::Owner),
+        );
+
+        $this->assertEquals(MediaVisibility::System, $result->visibility);
+    }
+
+    public function testAUserCanPickAFileThatAlreadyHasTheRequestedVisibility(): void
+    {
+        $repository = new InMemoryMediaRepository();
+
+        $media = MediaMother::fromNameAndVisibility('logo.png', MediaVisibility::System);
+
+        $repository->add($media);
+
+        $result = $this->createSUT($repository)(
+            new ShareMediaRequest($media->id(), MediaVisibility::System),
+            UserMother::fromUsernameAndRole('user@dediez.software', Role::User),
+        );
+
+        $this->assertEquals(MediaVisibility::System, $result->visibility);
+        $this->assertFalse($this->spySubscriber->lastEvent() instanceof MediaVisibilityChanged);
     }
 
     public function testAnUnknownFileIsRejected(): void

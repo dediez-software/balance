@@ -67,22 +67,26 @@ class MediaPickerType extends AbstractType
 
         $visibility = $options['visibility'];
 
-        if (!$visibility instanceof MediaVisibility) {
+        /** @var list<MediaType> $types */
+        $types = $options['types'];
+
+        if (!$visibility instanceof MediaVisibility && [] === $types) {
             return;
         }
 
         $builder->addEventListener(
             FormEvents::POST_SUBMIT,
-            function (FormEvent $event) use ($visibility): void {
-                $this->shareSubmittedMedia($event->getForm(), $event->getForm()->getData(), $visibility);
+            function (FormEvent $event) use ($visibility, $types): void {
+                $this->shareSubmittedMedia($event->getForm(), $event->getForm()->getData(), $visibility, $types);
             },
         );
     }
 
     /**
      * @param FormInterface<mixed> $form
+     * @param list<MediaType>      $types
      */
-    private function shareSubmittedMedia(FormInterface $form, mixed $data, MediaVisibility $visibility): void
+    private function shareSubmittedMedia(FormInterface $form, mixed $data, ?MediaVisibility $visibility, array $types): void
     {
         if (null === $data || '' === $data || [] === $data) {
             return;
@@ -96,6 +100,20 @@ class MediaPickerType extends AbstractType
 
         foreach (is_array($data) ? $data : [$data] as $mediaId) {
             if (!$mediaId instanceof MediaId) {
+                continue;
+            }
+
+            if ([] !== $types) {
+                $media = $this->repository->find($mediaId);
+
+                if ($media instanceof Media && !in_array($media->type(), $types, true)) {
+                    $form->addError(new FormError('No puedes usar ese archivo en este campo'));
+
+                    continue;
+                }
+            }
+
+            if (!$visibility instanceof MediaVisibility) {
                 continue;
             }
 

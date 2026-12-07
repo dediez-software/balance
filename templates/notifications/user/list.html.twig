@@ -36,7 +36,7 @@
             {% endif %}
 
             <div class="text-muted fs-2 text-truncate" style="max-width: 480px;">
-                {{ element.body | striptags | trim }}
+                {{ element.body | html_to_text | trim }}
             </div>
         </td>
         <td>{{ element.createdAt | date('d/m/Y H:i') }}</td>

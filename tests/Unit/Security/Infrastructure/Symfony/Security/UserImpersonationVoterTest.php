@@ -9,6 +9,7 @@ use App\Security\Domain\Model\User\Role;
 use App\Security\Domain\Model\User\User;
 use App\Security\Infrastructure\Persistence\InMemory\Repository\InMemoryUserRepository;
 use App\Security\Infrastructure\Symfony\Security\SecurityUser;
+use App\Security\Infrastructure\Symfony\Security\TwoFactor\TwoFactorToken;
 use App\Security\Infrastructure\Symfony\Security\UserImpersonationVoter;
 use App\Tests\Unit\Security\Application\User\UserAuthorizerMother;
 use App\Tests\Unit\Security\Domain\Model\User\UserMother;
@@ -55,6 +56,16 @@ class UserImpersonationVoterTest extends TestCase
         $sut = $this->createSUT(UserAuthorizerMother::create());
 
         $this->assertSame(VoterInterface::ACCESS_GRANTED, $sut->vote($this->tokenFor($superAdmin), new SecurityUser($target), ['CAN_SWITCH_USER']));
+    }
+
+    public function testSuperAdminCannotSwitchWhileTwoFactorIsPending(): void
+    {
+        $superAdmin = $this->persist(UserMother::superAdminUser());
+        $target = $this->persist(UserMother::fromUsernameAndRole('user', Role::User));
+
+        $sut = $this->createSUT(UserAuthorizerMother::create());
+
+        $this->assertSame(VoterInterface::ACCESS_DENIED, $sut->vote(new TwoFactorToken($this->tokenFor($superAdmin), 'main', false), new SecurityUser($target), ['CAN_SWITCH_USER']));
     }
 
     public function testAdminCannotSwitchToUserWithDefaultPolicy(): void

@@ -56,6 +56,18 @@ final readonly class MailContext implements Context
         Assert::assertEquals($subject, $lastMessage->getSubject());
     }
 
+    #[Then('the email with subject :subject to :address contains :text')]
+    public function theEmailWithSubjectToContains(string $subject, string $address, string $text): void
+    {
+        Assert::assertStringContainsString($text, $this->htmlBodyOf($subject, $address));
+    }
+
+    #[Then('the email with subject :subject to :address does not contain :text')]
+    public function theEmailWithSubjectToDoesNotContain(string $subject, string $address, string $text): void
+    {
+        Assert::assertStringNotContainsString($text, $this->htmlBodyOf($subject, $address));
+    }
+
     #[Then(':count emails with subject :subject were sent to :address')]
     public function emailsWithSubjectWereSentTo(int $count, string $subject, string $address): void
     {
@@ -67,5 +79,22 @@ final readonly class MailContext implements Context
         );
 
         Assert::assertCount($count, $sent);
+    }
+
+    private function htmlBodyOf(string $subject, string $address): string
+    {
+        $sent = array_values(array_filter(
+            $this->getEmailListener()->getMessages(),
+            static fn(mixed $message): bool => $message instanceof Email
+                && $subject === $message->getSubject()
+                && $address === ($message->getTo()[0] ?? null)?->getAddress(),
+        ));
+
+        Assert::assertNotEmpty($sent, sprintf('No email with subject "%s" was sent to "%s"', $subject, $address));
+
+        /** @var Email $email */
+        $email = $sent[count($sent) - 1];
+
+        return (string) $email->getHtmlBody();
     }
 }

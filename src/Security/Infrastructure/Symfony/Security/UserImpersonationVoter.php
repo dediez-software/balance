@@ -8,6 +8,7 @@ use App\Security\Application\Action;
 use App\Security\Application\User\UserAuthorizer;
 use App\Security\Domain\Model\User\User;
 use App\Security\Domain\Model\User\UserRepository;
+use App\Security\Infrastructure\Symfony\Security\TwoFactor\TwoFactorToken;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 
@@ -28,6 +29,10 @@ class UserImpersonationVoter extends Voter
 
     protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token): bool
     {
+        if ($token instanceof TwoFactorToken) {
+            return false;
+        }
+
         $tokenUser = $token->getUser();
 
         if (!$tokenUser instanceof SecurityUser) {

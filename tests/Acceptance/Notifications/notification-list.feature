@@ -176,3 +176,16 @@ Feature:
         When I go to "/es/notifications/11111111-1111-1111-1111-111111111111/read" with csrf token "mark_as_read"
         When I go to "/es/notifications"
         Then I see 1 links with title "Ir al enlace"
+
+    Scenario: The list shows the welcome notification of a user without html entities
+        Given user "admin@dediez.software" with role "ROLE_ADMIN" exists
+        When I am logged as "admin@dediez.software"
+        When I go to "/es/admin/users/register"
+        When I submit a form with "username:ana@acme.test|password:333|roles:[1]" and button "Registrar"
+        When I follow redirect
+        Then I see a text "Usuario creado correctamente"
+        When I am logged as "ana@acme.test"
+        When I go to "/es/notifications"
+        Then the response status should be 200
+        Then I see a text "Se ha dado de alta tu usuario ana@acme.test"
+        Then I do not see a text "&#64;"

@@ -221,3 +221,12 @@ Feature:
         Then the response status should be 200
         Then I see a text "signed.png"
         Then I do not see a text "logo.png"
+
+    Scenario: A file of a type the field does not allow is rejected
+        Given user "user1@dediez.software" with role "ROLE_USER" exists
+        Given document "contract.pdf" with id "2222" exists
+        When I am logged as "user1@dediez.software"
+        When I go to "/es/profile"
+        When I submit a form with "preferredLocale:es|picture:2222" and button "Guardar"
+        Then I see a text "No puedes usar ese archivo en este campo"
+        Then the file "contract.pdf" has the visibility "Account"

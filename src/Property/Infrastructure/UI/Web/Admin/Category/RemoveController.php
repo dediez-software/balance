@@ -16,10 +16,12 @@ use App\Shared\Infrastructure\UI\Web\CsrfProtected;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\Translation\TranslatableMessage;
 
 #[Route('/admin/categories/remove/{categoryId}', name: 'admin_categories_remove')]
 #[CsrfProtected('remove')]
+#[IsGranted('ROLE_ADMIN')]
 class RemoveController extends AbstractController
 {
     use GetCategoryFromIdTrait;

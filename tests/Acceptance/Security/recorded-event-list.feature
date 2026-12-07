@@ -54,3 +54,30 @@ Feature:
         Then I see a text "ha entrado en el sistema"
         Then I do not see a text "Asistente IA</span>"
         Then I do not see a text "Eliminado el usuario"
+
+    Scenario: A failed login with HTML in the username is sanitized in the events log
+        Given user "admin@dediez.software" with role "ROLE_ADMIN" exists
+        When I send a POST request to "/api/login" with body:
+        """
+        {
+            "username": "<script>alert(1)</script><img src=x onerror=alert(2)><b>xss</b>",
+            "password": "x"
+        }
+        """
+        Then the status code should be 401
+        When I am logged as "admin@dediez.software"
+        When I go to "/es/admin/events"
+        Then the response status should be 200
+        Then I do not see a text "<script>alert(1)"
+        Then I do not see a text "onerror"
+        Then I see a text "<b>xss</b>"
+
+    Scenario: A folder name with HTML is sanitized in the events log
+        Given user "admin@dediez.software" with role "ROLE_ADMIN" exists
+        Given user with id "aaaaaaaa-0000-0000-0000-000000000009" has registered folder "<script>alert(1)</script><b>carpeta</b>"
+        When I am logged as "admin@dediez.software"
+        When I go to "/es/admin/events"
+        Then the response status should be 200
+        Then I do not see a text "<script>alert(1)"
+        Then I do not see a text "onerror"
+        Then I see a text "<b>carpeta</b>"

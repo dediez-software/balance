@@ -7,9 +7,12 @@ namespace App\Tests\Unit\HumanResources\Application\Employee\Update;
 use App\HumanResources\Application\Employee\EmployeeAuthorizer;
 use App\HumanResources\Application\Employee\Update\UpdateEmployeeRequest;
 use App\HumanResources\Application\Employee\Update\UpdateEmployeeService;
+use App\HumanResources\Domain\Model\Employee\EmployeeId;
 use App\HumanResources\Domain\Model\Employee\EmployeeRepository;
 use App\HumanResources\Domain\Model\Employee\EmployeeUpdated;
+use App\Security\Application\UnauthorizedActionException;
 use App\Security\Domain\Model\Account\AccountId;
+use App\Security\Domain\Model\User\Role;
 use App\Shared\Domain\Event\DomainEventPublisher;
 use App\Tests\Unit\HumanResources\Domain\Model\Employee\EmployeeMother;
 use App\Tests\Unit\HumanResources\Domain\Model\Employee\EmployeeRepositoryMother;
@@ -63,6 +66,45 @@ class UpdateEmployeeServiceTest extends TestCase
         $this->assertTrue($lastEvent instanceof EmployeeUpdated);
         $this->assertEquals('Jane Doe', $lastEvent->name());
         $this->assertEquals('jane@example.com', $lastEvent->email());
+    }
+
+    public function testOwnerCannotMoveAnEmployeeToAnotherAccount(): void
+    {
+        $repository = EmployeeRepositoryMother::inMemory();
+        $accountId = new AccountId('account-x');
+        $employee = EmployeeMother::from(name: 'John Doe', email: 'john@example.com', id: (string) EmployeeId::generate(), accountId: (string) $accountId);
+        $repository->add($employee);
+
+        $owner = UserMother::fromUsernameAndRoleAndAccount('owner', Role::Owner, $accountId);
+
+        try {
+            $this->createSUT($repository)(new UpdateEmployeeRequest(
+                employeeId: $employee->id(),
+                name: 'John Doe',
+                email: 'john@example.com',
+                accountId: new AccountId('account-y'),
+            ), $owner);
+            $this->fail('UnauthorizedActionException was not thrown');
+        } catch (UnauthorizedActionException) {
+        }
+
+        $this->assertTrue($accountId->equals($repository->find($employee->id())?->accountId() ?? AccountId::generate()));
+    }
+
+    public function testAdminCanMoveAnEmployeeToAnotherAccount(): void
+    {
+        $repository = EmployeeRepositoryMother::inMemory();
+        $employee = EmployeeMother::from(name: 'John Doe', email: 'john@example.com', id: (string) EmployeeId::generate(), accountId: 'account-x');
+        $repository->add($employee);
+
+        $this->createSUT($repository)(new UpdateEmployeeRequest(
+            employeeId: $employee->id(),
+            name: 'John Doe',
+            email: 'john@example.com',
+            accountId: new AccountId('account-y'),
+        ), UserMother::adminUser());
+
+        $this->assertEquals('account-y', (string) $repository->find($employee->id())?->accountId());
     }
 
     public function testIsHandled(): void

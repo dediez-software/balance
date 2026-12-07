@@ -9,6 +9,9 @@ use App\Notifications\Domain\Model\Notification\NotificationFilter;
 use App\Notifications\Domain\Model\Notification\NotificationId;
 use App\Notifications\Domain\Model\Notification\NotificationRepository;
 use App\Security\Domain\Model\User\UserRepository;
+use App\Shared\Infrastructure\Messenger\DeferredMessage;
+use App\Shared\Infrastructure\Messenger\DeferredMessageHandler;
+use App\Shared\Infrastructure\Symfony\Event\KernelRequestListener;
 use App\Tests\Acceptance\Shared\AcceptanceClient;
 use App\Tests\Unit\Notifications\Domain\Model\Notification\NotificationMother;
 use Behat\Behat\Context\Context;
@@ -19,6 +22,7 @@ use Behat\Step\Then;
 use Behat\Step\When;
 use PHPUnit\Framework\Assert;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 
 final class NotificationsContext implements Context
 {
@@ -45,6 +49,40 @@ final class NotificationsContext implements Context
         return $this->client->getContainer()->get(UserRepository::class);
     }
 
+    #[When('the queued notification deliveries are processed')]
+    public function theQueuedNotificationDeliveriesAreProcessed(): void
+    {
+        $container = $this->client->getContainer();
+        $container->get(KernelRequestListener::class);
+        $handler = $container->get(DeferredMessageHandler::class);
+
+        /** @var InMemoryTransport[] $transports */
+        $transports = [$container->get('messenger.transport.async'), $container->get('messenger.transport.async_low')];
+        foreach ($transports as $transport) {
+            Assert::assertInstanceOf(InMemoryTransport::class, $transport);
+        }
+
+        $processed = 0;
+
+        do {
+            $envelopes = [];
+            foreach ($transports as $transport) {
+                $envelopes = [...$envelopes, ...$transport->getSent()];
+                $transport->reset();
+            }
+
+            foreach ($envelopes as $envelope) {
+                $message = $envelope->getMessage();
+
+                if ($message instanceof DeferredMessage) {
+                    $handler($message);
+                }
+            }
+
+            $processed += count($envelopes);
+        } while ([] !== $envelopes && $processed < 50);
+    }
+
     #[Given('notification with id :notificationId for user :username exists')]
     public function notificationWithIdForUserExists(string $notificationId, string $username): void
     {
@@ -67,6 +105,25 @@ final class NotificationsContext implements Context
         $notification = NotificationMother::from(
             recipientId: $user->id(),
             body: sprintf('<p>Cuerpo <a href="%s">Ver</a></p>', $target),
+            id: new NotificationId($notificationId),
+        );
+
+        $this->getNotificationRepository()->add($notification);
+    }
+
+    #[Given('notification with id :notificationId for user :username sent by :sender with body :body exists')]
+    public function notificationWithIdForUserSentByWithBodyExists(string $notificationId, string $username, string $sender, string $body): void
+    {
+        $user = $this->getUserRepository()->findByUsername($username);
+        $sentBy = $this->getUserRepository()->findByUsername($sender);
+
+        Assert::assertNotNull($user, sprintf('User "%s" not found', $username));
+        Assert::assertNotNull($sentBy, sprintf('User "%s" not found', $sender));
+
+        $notification = NotificationMother::from(
+            recipientId: $user->id(),
+            body: $body,
+            sentBy: $sentBy->id(),
             id: new NotificationId($notificationId),
         );
 

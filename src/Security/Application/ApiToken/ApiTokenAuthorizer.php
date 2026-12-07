@@ -78,11 +78,16 @@ final class ApiTokenAuthorizer extends AbstractAuthorizer
 
         $currentAccountId = $this->currentAccountId($user);
         $tokenAccountId = $subject->accountId();
+        $tokenOwnerId = $subject->userId();
+        $tokenOwner = $tokenOwnerId instanceof UserId ? $this->userRepository->find($tokenOwnerId) : null;
 
         return $this->userHasRole($user, Role::Owner)
             && $currentAccountId instanceof AccountId
             && $tokenAccountId instanceof AccountId
             && $currentAccountId->equals($tokenAccountId)
+            && $tokenOwner instanceof User
+            && !$tokenOwner->hasRole(Role::Admin)
+            && !$tokenOwner->hasRole(Role::SuperAdmin)
         ;
     }
 }
