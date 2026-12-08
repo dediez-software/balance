@@ -33,6 +33,23 @@ Feature:
         Then the response status should be 403
         Then user "user@dediez.software" has two factor method "Email"
 
+    Scenario: An admin cannot reset the second factor of a super admin
+        Given user "admin@dediez.software" with role "ROLE_ADMIN" exists
+        And user "superadmin@dediez.software" with role "ROLE_SUPER_ADMIN", id "2fa-user" and two factor method "Email" exists
+        When I am logged as "admin@dediez.software"
+        When I go to "/es/admin/users/2fa-user/two-factor/reset" with csrf token "two-factor-reset"
+        Then the response status should be 403
+        Then user "superadmin@dediez.software" has two factor method "Email"
+
+    Scenario: An owner cannot reset the second factor of an admin of the account
+        Given account "MyCompany" with id "1111" exists
+        And user "owner@dediez.software" with role "ROLE_OWNER" of account "1111" exists
+        And user "admin@dediez.software" with role "ROLE_ADMIN", id "2fa-user" of account "1111" and two factor method "Email" exists
+        When I am logged as "owner@dediez.software"
+        When I go to "/es/admin/users/2fa-user/two-factor/reset" with csrf token "two-factor-reset"
+        Then the response status should be 403
+        Then user "admin@dediez.software" has two factor method "Email"
+
     Scenario: Resetting the second factor requires the csrf token
         Given user "admin@dediez.software" with role "ROLE_ADMIN" exists
         And user "user@dediez.software" with id "2fa-user" and two factor method "Email" exists

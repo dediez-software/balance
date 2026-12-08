@@ -94,6 +94,7 @@ class DeliverNotificationService implements CommandHandler
                 params: [
                     'subject' => $notification->subject(),
                     'body' => $notification->body(),
+                    'sentByUser' => null !== $notification->sentBy(),
                 ],
             );
 

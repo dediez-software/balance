@@ -8,6 +8,7 @@ use App\Security\Application\ApiToken\Authenticate\AuthenticateWithApiTokenReque
 use App\Security\Application\ApiToken\Authenticate\AuthenticateWithApiTokenService;
 use App\Security\Application\ApiToken\MarkAsUsed\MarkApiTokenAsUsedRequest;
 use App\Security\Application\ApiToken\MarkAsUsed\MarkApiTokenAsUsedService;
+use App\Security\Application\User\TwoFactor\EffectiveTwoFactorMethod;
 use App\Security\Domain\Model\ApiToken\ApiTokenId;
 use App\Security\Infrastructure\Symfony\Security\SecurityUser;
 use Lexik\Bundle\JWTAuthenticationBundle\Security\Http\Authentication\AuthenticationSuccessHandler;
@@ -20,6 +21,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
+use Symfony\Component\Security\Core\Exception\CustomUserMessageAuthenticationException;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Security\Http\Authenticator\InteractiveAuthenticatorInterface;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
@@ -39,6 +41,7 @@ final class ApiLoginAuthenticator implements InteractiveAuthenticatorInterface
         private readonly JWTTokenManagerInterface $jwtManager,
         #[Autowire(service: 'lexik_jwt_authentication.handler.authentication_success')]
         private readonly AuthenticationSuccessHandler $successHandler,
+        private readonly EffectiveTwoFactorMethod $effectiveTwoFactorMethod,
     ) {}
 
     public function supports(Request $request): ?bool
@@ -64,6 +67,10 @@ final class ApiLoginAuthenticator implements InteractiveAuthenticatorInterface
             }
 
             if ($user instanceof SecurityUser && $this->passwordHasher->isPasswordValid($user, $secret)) {
+                if (null !== $this->effectiveTwoFactorMethod->resolve($user)) {
+                    throw new CustomUserMessageAuthenticationException('Two-factor authentication is enabled for this user: use an API token.');
+                }
+
                 return true;
             }
 

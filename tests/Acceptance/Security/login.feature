@@ -215,3 +215,41 @@ Feature:
         }
         """
         Then the status code should be 200
+
+    Scenario: Api login with the password of a user with second factor returns 401
+        Given account "MyCompany" with id "333" allows api tokens
+        Given user "user@dediez.software" with id "aaaaaaaa-0000-0000-0000-000000000001" of account "333" with two factor method "Email" exists
+        When I send a POST request to "/api/login" with body:
+        """
+        {
+            "username": "user@dediez.software",
+            "password": "apassword"
+        }
+        """
+        Then the status code should be 401
+        And the response JSON should be equal to:
+        """
+        {
+            "code": 401,
+            "message": "Two-factor authentication is enabled for this user: use an API token."
+        }
+        """
+
+    Scenario: Api login with an api token of a user with second factor returns token
+        Given account "MyCompany" with id "333" allows api tokens
+        Given user "user@dediez.software" with id "aaaaaaaa-0000-0000-0000-000000000001" of account "333" with two factor method "Email" exists
+        Given user "user@dediez.software" has an api token "hyd_valid_token_of_user_0000000000000000000000" named "Integration"
+        When I send a POST request to "/api/login" with body:
+        """
+        {
+            "username": "user@dediez.software",
+            "password": "hyd_valid_token_of_user_0000000000000000000000"
+        }
+        """
+        Then the status code should be 200
+        And the response JSON should be similar to:
+        """
+        {
+            "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9"
+        }
+        """

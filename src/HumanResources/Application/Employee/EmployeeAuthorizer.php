@@ -62,6 +62,15 @@ final class EmployeeAuthorizer extends AbstractAuthorizer
         return $this->canEdit($subject, $user);
     }
 
+    public function canMoveToAccount(Employee $employee, AccountId $accountId, User $user): bool
+    {
+        if ($employee->accountId()->equals($accountId)) {
+            return $this->canEdit($employee, $user);
+        }
+
+        return $this->userHasRole($user, Role::Admin) || $this->userHasRole($user, Role::SuperAdmin);
+    }
+
     public function supports(mixed $subject): bool
     {
         return $subject instanceof Employee;

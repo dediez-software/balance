@@ -142,6 +142,31 @@ class EmployeeAuthorizerTest extends TestCase
         $this->assertFalse($this->createSUT()->canDoThat($subject, Action::List, $user));
     }
 
+    public function testOwnerCanKeepTheAccountOfAnEmployeeOfItsAccount(): void
+    {
+        $accountId = new AccountId('account-id-test');
+        $user = UserMother::fromUsernameAndRoleAndAccount('owner', Role::Owner, $accountId);
+        $employee = EmployeeMother::from(name: 'Test', email: 'test@example.com', id: (string) EmployeeId::generate(), accountId: (string) $accountId);
+
+        $this->assertTrue($this->createSUT()->canMoveToAccount($employee, $accountId, $user));
+    }
+
+    public function testOwnerCannotMoveAnEmployeeToAnotherAccount(): void
+    {
+        $accountId = new AccountId('account-id-test');
+        $user = UserMother::fromUsernameAndRoleAndAccount('owner', Role::Owner, $accountId);
+        $employee = EmployeeMother::from(name: 'Test', email: 'test@example.com', id: (string) EmployeeId::generate(), accountId: (string) $accountId);
+
+        $this->assertFalse($this->createSUT()->canMoveToAccount($employee, AccountId::generate(), $user));
+    }
+
+    public function testAdminCanMoveAnEmployeeToAnotherAccount(): void
+    {
+        $employee = EmployeeMother::from(name: 'Test', email: 'test@example.com', id: (string) EmployeeId::generate(), accountId: 'account-id-test');
+
+        $this->assertTrue($this->createSUT()->canMoveToAccount($employee, AccountId::generate(), UserMother::adminUser()));
+    }
+
     private function createSUT(): EmployeeAuthorizer
     {
         return new EmployeeAuthorizer();

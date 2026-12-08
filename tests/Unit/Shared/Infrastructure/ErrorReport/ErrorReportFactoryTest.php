@@ -145,6 +145,55 @@ class ErrorReportFactoryTest extends TestCase
         $this->assertNull($report->request);
     }
 
+    public function testItRedactsTheTokenOfTheUri(): void
+    {
+        $sut = $this->createSUT();
+
+        $report = $sut->fromRequest(new \RuntimeException('boom'), 500, Request::create('/es/signing/abc123?x=1'));
+
+        $this->assertInstanceOf(ErrorReportRequest::class, $report->request);
+        $this->assertStringEndsWith('/es/signing/***', $report->request->uri);
+        $this->assertStringNotContainsString('?', $report->request->uri);
+        $this->assertStringNotContainsString('abc123', $report->request->uri);
+    }
+
+    public function testItRedactsTheTokenOfTheReferer(): void
+    {
+        $sut = $this->createSUT();
+
+        $request = Request::create('/es/waste');
+        $request->headers->set('Referer', 'https://host/es/sign/abc123?y=2');
+
+        $report = $sut->fromRequest(new \RuntimeException('boom'), 500, $request);
+
+        $this->assertInstanceOf(ErrorReportRequest::class, $report->request);
+        $this->assertSame('https://host/es/sign/***', $report->request->referer);
+        $this->assertArrayNotHasKey('referer', $report->request->headers);
+        $this->assertStringNotContainsString('abc123', (string) json_encode($report->request->headers));
+    }
+
+    public function testItRedactsTwoFactorAndOtpCodes(): void
+    {
+        $sut = $this->createSUT();
+
+        $request = Request::create('/es/login/2fa', 'POST', [
+            'code' => '123456',
+            'otp' => '654321',
+            'otp_code' => '222222',
+            'postcode' => '28001',
+            'form' => ['code' => '111111'],
+        ]);
+
+        $report = $sut->fromRequest(new \RuntimeException('boom'), 500, $request);
+
+        $this->assertInstanceOf(ErrorReportRequest::class, $report->request);
+        $this->assertSame('***', $report->request->body['code']);
+        $this->assertSame('***', $report->request->body['otp']);
+        $this->assertSame('***', $report->request->body['otp_code']);
+        $this->assertSame('***', $report->request->body['form[code]']);
+        $this->assertSame('28001', $report->request->body['postcode']);
+    }
+
     private function createSUT(
         ?LoggedUser $loggedUser = null,
         ?CurrentAccountIdProvider $currentAccountIdProvider = null,
@@ -156,6 +205,7 @@ class ErrorReportFactoryTest extends TestCase
             currentAccountIdProvider: $currentAccountIdProvider ?? new StubCurrentAccountIdProvider(),
             currentRolesProvider: $currentRolesProvider ?? new StubCurrentRolesProvider(),
             accountRepository: $accountRepository ?? AccountRepositoryMother::inMemory(),
+            pathRedactor: SensitivePathRedactorMother::withTestRoutes(),
             environment: 'test',
         );
     }

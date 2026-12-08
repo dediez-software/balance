@@ -33,7 +33,7 @@
         <td>{{ element.registeredAt | date('d/m/Y') }}</td>
         <td>
             {% if element | is_authorized('impersonate') %}
-                <twig:List:Action:Impersonate path="{{ path('home', {'_switch_user': element.username}) }}" />
+                <twig:List:Action:Impersonate path="{{ path('home', {'_switch_user': element.username, '_token': csrf_token('switch_user')}) }}" />
             {% endif %}
 
             {% if element | is_authorized('history') %}

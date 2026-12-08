@@ -101,7 +101,8 @@ final class UserAuthorizer extends AbstractAuthorizer
             return true;
         }
         if ($this->userHasRole($user, Role::Admin)) {
-            return in_array($role, Role::casesForAdmins(), true);
+            return in_array($role, Role::casesForAdmins(), true)
+                && !$subject->hasRole(Role::SuperAdmin);
         }
 
         $currentAccountId = $this->currentAccountId($user);
@@ -110,6 +111,8 @@ final class UserAuthorizer extends AbstractAuthorizer
         && $currentAccountId instanceof AccountId
         && $subject->accountId() instanceof AccountId
         && $currentAccountId->equals($subject->accountId())
+        && !$subject->hasRole(Role::Admin)
+        && !$subject->hasRole(Role::SuperAdmin)
         && (
             in_array($role, Role::casesForOwners())
             || Role::Provider === $role
@@ -123,13 +126,34 @@ final class UserAuthorizer extends AbstractAuthorizer
 
     private function canManage(mixed $subject, User $user): bool
     {
+        if ($subject->id()->equals($user->id())) {
+            return true;
+        }
+        if ($this->userHasRole($user, Role::Admin) || $this->userHasRole($user, Role::SuperAdmin)) {
+            return $this->canManageRolesOf($subject, $user);
+        }
+
         $currentAccountId = $this->currentAccountId($user);
 
-        return $this->userHasRole($user, Role::Admin)
-            || $this->userHasRole($user, Role::SuperAdmin)
-            || ($this->userHasRole($user, Role::Owner) && ($currentAccountId instanceof AccountId && $currentAccountId->equals($subject->accountId())))
-            || $subject->id()->equals($user->id())
+        return $this->userHasRole($user, Role::Owner)
+            && $currentAccountId instanceof AccountId
+            && $subject->accountId() instanceof AccountId
+            && $currentAccountId->equals($subject->accountId())
+            && !$subject->hasRole(Role::Admin)
+            && !$subject->hasRole(Role::SuperAdmin)
         ;
+    }
+
+    private function canManageRolesOf(User $subject, User $user): bool
+    {
+        if ($this->userHasRole($user, Role::SuperAdmin)) {
+            return true;
+        }
+        if ($this->userHasRole($user, Role::Admin)) {
+            return !$subject->hasRole(Role::SuperAdmin);
+        }
+
+        return false;
     }
 
     private function isImpersonatingAsConsultant(User $user): bool

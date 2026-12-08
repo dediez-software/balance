@@ -36,7 +36,7 @@
                             </span>
                             <div class="ps-3 topbar-notifications__text">
                                 <h6 class="mb-1 fw-semibold text-truncate">{{ notification.subject }}</h6>
-                                <span class="fs-2 d-block text-body-secondary text-truncate">{{ notification.body | striptags }}</span>
+                                <span class="fs-2 d-block text-body-secondary text-truncate">{{ notification.body | html_to_text }}</span>
                                 <span class="fs-1 d-block text-body-secondary">{{ notification.createdAt | date('d/m/Y H:i') }}</span>
                             </div>
                         </a>

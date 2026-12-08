@@ -50,3 +50,11 @@ Feature:
                 Then the response status should be 200
                 Then I see a link to "/es/companies/edit/1111"
                 Then I do not see a link to "/es/company-carbon-footprints/register?companyId=1111"
+
+        Scenario: As an owner I can't access the admin companies list
+                Given account "MyCompany" with id "666" exists
+                Given user "owner@dediez.software" with role "ROLE_OWNER" of account "666" exists
+                Given company "Empresa A" with id "1111" of account "666" exists
+                When I am logged as "owner@dediez.software"
+                When I go to "/es/admin/companies"
+                Then the response status should be 403

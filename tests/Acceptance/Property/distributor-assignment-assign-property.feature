@@ -41,7 +41,6 @@ Feature:
         When I submit a form with "elements:[60]|action:assign-distributor|distributorAccountId:555" and button "Realizar"
         When I follow redirect
         Then the response status should be 200
-        Then I see a text "La propiedad Hotel Huérfano (60) no tiene cuenta asignada"
         Then I see a text "No se ha podido asignar el distribuidor seleccionado a la propiedad"
         When I go to "/es/admin/distributor-assignments"
         Then I do not see a text "Hotel Huérfano"

@@ -6,12 +6,22 @@ namespace App\Shared\Infrastructure\UI\Web\CRUD;
 
 use App\Security\Domain\Model\User\User;
 use App\Shared\Application\CommandBus\CommandBusDispatcher;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Translation\TranslatableMessage;
+use Symfony\Contracts\Service\Attribute\Required;
 
 trait BulkTrait
 {
+    private ?LoggerInterface $bulkLogger = null;
+
+    #[Required]
+    public function setBulkLogger(LoggerInterface $logger): void
+    {
+        $this->bulkLogger = $logger;
+    }
+
     /**
      * @param FormInterface<mixed> $bulkForm
      */
@@ -38,7 +48,7 @@ trait BulkTrait
 
                     $this->addFlash('success', $bulkRequest->action->success($command));
                 } catch (\Exception $e) {
-                    $this->addFlash('warning', $e->getMessage() . $e->getTraceAsString());
+                    $this->bulkLogger?->error('Bulk action failed', ['exception' => $e]);
                     $this->addFlash('danger', $bulkRequest->action->failure($command));
                 }
             }

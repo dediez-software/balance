@@ -38,6 +38,6 @@
             </div>
         </div>
 
-        <div class="mt-3">{{ notification.body | raw }}</div>
+        <div class="mt-3">{% if notification.sentBy %}{{ notification.body | md_to_html }}{% else %}{{ notification.body | notification_body }}{% endif %}</div>
     </twig:Card>
 {% endblock %}

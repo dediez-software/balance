@@ -96,6 +96,21 @@ class DisableTwoFactorServiceTest extends TestCase
         $this->createSUT($repository)(new DisableTwoFactorRequest($user->id()), UserMother::fromUsername('other@dediez.software'));
     }
 
+    public function testAdminCannotResetASuperAdmin(): void
+    {
+        $repository = new InMemoryUserRepository();
+        $superAdmin = UserMother::from(userId: UserId::generate(), username: 'superadmin@dediez.software', role: Role::SuperAdmin, twoFactorMethod: TwoFactorMethod::Email);
+        $repository->add($superAdmin);
+
+        try {
+            $this->createSUT($repository)(new DisableTwoFactorRequest($superAdmin->id()), UserMother::adminUser());
+            $this->fail('UnauthorizedActionException was not thrown');
+        } catch (UnauthorizedActionException) {
+        }
+
+        $this->assertEquals(TwoFactorMethod::Email, $superAdmin->twoFactorMethod());
+    }
+
     public function testDeniedWhileImpersonatingUser(): void
     {
         $repository = new InMemoryUserRepository();

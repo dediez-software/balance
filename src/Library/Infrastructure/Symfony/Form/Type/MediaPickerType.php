@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Infrastructure\Symfony\Form\Type;
 
 use App\Library\Application\Folder\CurrentAccountFolders;
+use App\Library\Application\Media\MediaAuthorizer;
 use App\Library\Application\Media\Share\ShareMediaRequest;
 use App\Library\Application\Media\Share\ShareMediaService;
 use App\Library\Domain\Model\Folder\Folder;
@@ -14,6 +15,7 @@ use App\Library\Domain\Model\Media\MediaNotFoundException;
 use App\Library\Domain\Model\Media\MediaRepository;
 use App\Library\Domain\Model\Media\MediaType;
 use App\Library\Domain\Model\Media\MediaVisibility;
+use App\Security\Application\Action;
 use App\Security\Application\UnauthorizedActionException;
 use App\Security\Domain\Model\User\User;
 use App\Security\Infrastructure\Symfony\Security\LoggedUser;
@@ -54,6 +56,7 @@ class MediaPickerType extends AbstractType
         private readonly UrlGeneratorInterface $urlGenerator,
         private readonly CsrfTokenManagerInterface $csrfTokenManager,
         private readonly CurrentAccountFolders $folders,
+        private readonly MediaAuthorizer $authorizer,
     ) {}
 
     /**
@@ -67,22 +70,26 @@ class MediaPickerType extends AbstractType
 
         $visibility = $options['visibility'];
 
-        if (!$visibility instanceof MediaVisibility) {
+        /** @var list<MediaType> $types */
+        $types = $options['types'];
+
+        if (!$visibility instanceof MediaVisibility && [] === $types) {
             return;
         }
 
         $builder->addEventListener(
             FormEvents::POST_SUBMIT,
-            function (FormEvent $event) use ($visibility): void {
-                $this->shareSubmittedMedia($event->getForm(), $event->getForm()->getData(), $visibility);
+            function (FormEvent $event) use ($visibility, $types): void {
+                $this->shareSubmittedMedia($event->getForm(), $event->getForm()->getData(), $visibility, $types);
             },
         );
     }
 
     /**
      * @param FormInterface<mixed> $form
+     * @param list<MediaType>      $types
      */
-    private function shareSubmittedMedia(FormInterface $form, mixed $data, MediaVisibility $visibility): void
+    private function shareSubmittedMedia(FormInterface $form, mixed $data, ?MediaVisibility $visibility, array $types): void
     {
         if (null === $data || '' === $data || [] === $data) {
             return;
@@ -99,10 +106,23 @@ class MediaPickerType extends AbstractType
                 continue;
             }
 
+            if ([] !== $types) {
+                $media = $this->repository->find($mediaId);
+
+                if ($media instanceof Media && !in_array($media->type(), $types, true)) {
+                    $form->addError(new FormError('No puedes usar ese archivo en este campo'));
+
+                    continue;
+                }
+            }
+
+            if (!$visibility instanceof MediaVisibility) {
+                continue;
+            }
+
             try {
                 ($this->shareMedia)(new ShareMediaRequest($mediaId, $visibility), $user);
-            } catch (MediaNotFoundException) {
-            } catch (UnauthorizedActionException) {
+            } catch (MediaNotFoundException|UnauthorizedActionException) {
                 $form->addError(new FormError('No puedes usar ese archivo en este campo'));
             }
         }
@@ -190,6 +210,12 @@ class MediaPickerType extends AbstractType
             return [];
         }
 
+        $user = $this->loggedUser->getLoggedUserOrNull();
+
+        if (!$user instanceof User) {
+            return [];
+        }
+
         $ids = is_array($data) ? $data : [$data];
 
         $selected = [];
@@ -197,7 +223,7 @@ class MediaPickerType extends AbstractType
         foreach ($ids as $id) {
             $media = $this->repository->find($id instanceof MediaId ? $id : new MediaId((string) $id));
 
-            if (!$media instanceof Media) {
+            if (!$media instanceof Media || !$this->authorizer->canDoThat($media, Action::View, $user)) {
                 continue;
             }
 

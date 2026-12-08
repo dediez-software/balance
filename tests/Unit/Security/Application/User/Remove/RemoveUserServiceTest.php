@@ -77,6 +77,23 @@ class RemoveUserServiceTest extends TestCase
         $sut($request, $performBy);
     }
 
+    public function testAdminCannotRemoveSuperAdmin(): void
+    {
+        $repository = new InMemoryUserRepository();
+
+        $superAdmin = UserMother::superAdminUser();
+        $repository->add($superAdmin);
+
+        try {
+            $this->createSUT($repository)(new RemoveUserRequest(userId: $superAdmin->id()), UserMother::adminUser());
+            $this->fail('UnauthorizedActionException was not thrown');
+        } catch (UnauthorizedActionException) {
+        }
+
+        $this->assertNotNull($repository->find($superAdmin->id()));
+        $this->assertFalse($superAdmin->isRemoved());
+    }
+
     public function testIsHandle(): void
     {
         $repository = new InMemoryUserRepository();

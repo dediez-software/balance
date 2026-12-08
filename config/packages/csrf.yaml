@@ -26,3 +26,4 @@ framework:
             - remove-conversation
             - revoke
             - cancel
+            - switch_user

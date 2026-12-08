@@ -98,6 +98,28 @@ class ApiTokenAuthorizerTest extends TestCase
         $this->assertFalse($sut->canDoThat($apiToken, Action::Remove, UserMother::adminUser()));
     }
 
+    public function testOwnerCannotListNorRemoveTokensOfAnAdminOfItsAccount(): void
+    {
+        $admin = UserMother::fromUsernameAndRoleAndAccount('admin-of-account@example.com', Role::Admin, $this->accountId);
+        $this->userRepository->add($admin);
+        $apiToken = ApiTokenMother::active($admin->id(), $this->accountId);
+        $sut = new ApiTokenAuthorizer($this->userRepository);
+        $owner = UserMother::fromUsernameAndRoleAndAccount('owner@example.com', Role::Owner, $this->accountId);
+
+        $this->assertFalse($sut->canDoThat($apiToken, Action::List, $owner));
+        $this->assertFalse($sut->canDoThat($apiToken, Action::View, $owner));
+        $this->assertFalse($sut->canDoThat($apiToken, Action::Remove, $owner));
+    }
+
+    public function testOwnerCanListAndRemoveTokensOfAUserOfItsAccount(): void
+    {
+        $sut = new ApiTokenAuthorizer($this->userRepository);
+        $owner = UserMother::fromUsernameAndRoleAndAccount('owner@example.com', Role::Owner, $this->accountId);
+
+        $this->assertTrue($sut->canDoThat($this->apiToken, Action::List, $owner));
+        $this->assertTrue($sut->canDoThat($this->apiToken, Action::Remove, $owner));
+    }
+
     private function actor(string $actor): User
     {
         return match ($actor) {

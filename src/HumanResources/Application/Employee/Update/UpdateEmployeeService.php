@@ -7,6 +7,7 @@ namespace App\HumanResources\Application\Employee\Update;
 use App\HumanResources\Application\Employee\EmployeeAuthorizer;
 use App\HumanResources\Domain\Model\Employee\EmployeeRepository;
 use App\Security\Application\Action as SecurityAction;
+use App\Security\Application\UnauthorizedActionException;
 use App\Security\Domain\Model\User\User;
 use App\Shared\Application\CommandBus\Command;
 use App\Shared\Application\CommandBus\CommandHandler;
@@ -32,6 +33,10 @@ class UpdateEmployeeService implements CommandHandler
         }
 
         $this->authorizer->denyUnlessCanDoThat($employee, SecurityAction::Edit, $user);
+
+        if (!$this->authorizer->canMoveToAccount($employee, $request->accountId, $user)) {
+            throw new UnauthorizedActionException($employee, SecurityAction::Edit);
+        }
 
         $employee->update(
             name: $request->name,
