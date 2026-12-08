@@ -10,7 +10,7 @@ Feature:
 
     Scenario: Impersonating a user I cannot view a document to sign
         When I am logged as "superadmin@dediez.software"
-        When I go to "/es/?_switch_user=user1@dediez.software"
+        When I go to "/es/?_switch_user=user1@dediez.software" with csrf token "switch_user"
         When I go to "/es/sign/impersonation-token"
         Then the response status should be 403
         Then I see a text "No puedes firmar mientras suplantas"
@@ -18,20 +18,20 @@ Feature:
 
     Scenario: Impersonating a user I cannot request an OTP
         When I am logged as "superadmin@dediez.software"
-        When I go to "/es/?_switch_user=user1@dediez.software"
+        When I go to "/es/?_switch_user=user1@dediez.software" with csrf token "switch_user"
         When I go to "/es/sign/impersonation-token/otp"
         Then the response status should be 403
 
     Scenario: Impersonating a user I cannot verify an OTP
         When I am logged as "superadmin@dediez.software"
-        When I go to "/es/?_switch_user=user1@dediez.software"
+        When I go to "/es/?_switch_user=user1@dediez.software" with csrf token "switch_user"
         When I send a POST request to "/es/sign/impersonation-token/otp" with "otp_code:000000"
         Then the response status should be 403
         Then I see a text "No puedes firmar mientras suplantas"
 
     Scenario: Impersonating a user I cannot sign a document
         When I am logged as "superadmin@dediez.software"
-        When I go to "/es/?_switch_user=user1@dediez.software"
+        When I go to "/es/?_switch_user=user1@dediez.software" with csrf token "switch_user"
         When I send a POST request to "/es/sign/impersonation-token" with "acceptance_text:x"
         Then the response status should be 403
         When I go to "/es/?_switch_user=_exit"
@@ -40,7 +40,7 @@ Feature:
 
     Scenario: Impersonating a user I cannot view, request nor verify the OTP of a signature envelope
         When I am logged as "superadmin@dediez.software"
-        When I go to "/es/?_switch_user=user1@dediez.software"
+        When I go to "/es/?_switch_user=user1@dediez.software" with csrf token "switch_user"
         When I go to "/es/signing/impersonation-envelope-token"
         Then the response status should be 403
         Then I see a text "No puedes firmar mientras suplantas"
@@ -61,13 +61,13 @@ Feature:
 
     Scenario: Impersonating a user I can verify a signature
         When I am logged as "superadmin@dediez.software"
-        When I go to "/es/?_switch_user=user1@dediez.software"
+        When I go to "/es/?_switch_user=user1@dediez.software" with csrf token "switch_user"
         When I go to "/es/sign/verify/impersonation-signature-id"
         Then the response status should be 200
 
     Scenario: After leaving the impersonation the signing flow works as usual
         When I am logged as "superadmin@dediez.software"
-        When I go to "/es/?_switch_user=user1@dediez.software"
+        When I go to "/es/?_switch_user=user1@dediez.software" with csrf token "switch_user"
         When I go to "/es/?_switch_user=_exit"
         When I go to "/es/sign/impersonation-token"
         Then the response status should be 302
@@ -76,13 +76,13 @@ Feature:
     Scenario: Impersonating an owner I cannot request a signature
         Given user "owner@dediez.software" with role "ROLE_OWNER" of account "acme-account-id" exists
         When I am logged as "superadmin@dediez.software"
-        When I go to "/es/?_switch_user=owner@dediez.software"
+        When I go to "/es/?_switch_user=owner@dediez.software" with csrf token "switch_user"
         When I go to "/es/admin/signatures/register"
         Then the response status should be 403
 
     Scenario: Impersonating an admin I cannot request a signature
         Given user "admin@dediez.software" with role "ROLE_ADMIN" of account "acme-account-id" exists
         When I am logged as "superadmin@dediez.software"
-        When I go to "/es/?_switch_user=admin@dediez.software"
+        When I go to "/es/?_switch_user=admin@dediez.software" with csrf token "switch_user"
         When I go to "/es/admin/signatures/register"
         Then the response status should be 403

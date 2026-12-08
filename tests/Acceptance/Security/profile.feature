@@ -52,3 +52,12 @@ Feature:
         When I follow redirect
         Then the response status should be 200
         Then I see a text "Tu perfil se ha actualizado correctamente"
+
+    Scenario: A picture of another account is not revealed
+        Given user "user@dediez.software" with role "ROLE_USER" exists
+        Given media "secreto.png" with id "2222" of account "0190f3a4-1b2c-7d3e-8f40-0000000000a1" exists
+        When I am logged as "user@dediez.software"
+        When I go to "/es/profile"
+        When I submit a form with "preferredLocale:es|picture:2222" and button "Guardar"
+        Then I see a text "No puedes usar ese archivo"
+        Then I do not see a text "secreto.png"

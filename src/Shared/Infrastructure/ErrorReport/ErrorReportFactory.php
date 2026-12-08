@@ -30,7 +30,7 @@ class ErrorReportFactory
     private const string REDACTED = '***';
 
     /** @var string[] */
-    private const array SENSITIVE_KEYS = [
+    public const array SENSITIVE_KEYS = [
         'password',
         'passwd',
         'token',
@@ -47,10 +47,16 @@ class ErrorReportFactory
     ];
 
     /** @var string[] */
+    private const array SENSITIVE_EXACT_KEYS = [
+        'code',
+        'otp',
+        'otp_code',
+    ];
+
+    /** @var string[] */
     private const array ALLOWED_HEADERS = [
         'host',
         'user-agent',
-        'referer',
         'accept',
         'accept-language',
         'content-type',
@@ -63,6 +69,7 @@ class ErrorReportFactory
         private readonly CurrentAccountIdProvider $currentAccountIdProvider,
         private readonly CurrentRolesProvider $currentRolesProvider,
         private readonly AccountRepository $accountRepository,
+        private readonly SensitivePathRedactor $pathRedactor,
         private readonly string $environment,
     ) {}
 
@@ -213,17 +220,42 @@ class ErrorReportFactory
         $route = $request->attributes->get('_route');
 
         return new ErrorReportRequest(
-            uri: $request->getUri(),
+            uri: $request->getSchemeAndHttpHost() . $request->getBaseUrl() . $this->pathRedactor->redact($request->getPathInfo()),
             method: $request->getMethod(),
             route: is_string($route) ? $route : null,
             clientIp: $request->getClientIp(),
             userAgent: $request->headers->get('User-Agent'),
-            referer: $request->headers->get('Referer'),
+            referer: $this->referer($request),
             locale: $request->getLocale(),
             query: $this->sanitize($request->query->all()),
             body: $this->sanitize($request->request->all()),
             headers: $this->headers($request),
         );
+    }
+
+    private function referer(Request $request): ?string
+    {
+        $referer = $request->headers->get('Referer');
+
+        if (null === $referer) {
+            return null;
+        }
+
+        $parts = parse_url($referer);
+
+        if (!is_array($parts)) {
+            return null;
+        }
+
+        $path = isset($parts['path']) ? $this->pathRedactor->redact($parts['path']) : null;
+
+        if (isset($parts['scheme'], $parts['host']) && '' !== $parts['scheme'] && '' !== $parts['host']) {
+            $origin = sprintf('%s://%s%s', $parts['scheme'], $parts['host'], isset($parts['port']) ? ':' . $parts['port'] : '');
+
+            return $origin . ($path ?? '');
+        }
+
+        return $path;
     }
 
     /**
@@ -271,6 +303,10 @@ class ErrorReportFactory
     private function isSensitive(string $key): bool
     {
         $key = strtolower($key);
+
+        if (1 === preg_match('/([^\[\]]+)\]?$/', $key, $matches) && in_array($matches[1], self::SENSITIVE_EXACT_KEYS, true)) {
+            return true;
+        }
 
         foreach (self::SENSITIVE_KEYS as $sensitive) {
             if (str_contains($key, $sensitive)) {

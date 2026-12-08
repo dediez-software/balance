@@ -231,6 +231,20 @@ final class SecurityContext implements Context
         $this->addUserWithTwoFactorMethod($username, new UserId($id), new AccountId($account), TwoFactorMethod::from($method));
     }
 
+    #[Given('user :username with role :role and two factor method :method exists')]
+    public function userWithRoleAndTwoFactorMethodExists(string $username, string $role, string $method): void
+    {
+        $twoFactorMethod = TwoFactorMethod::from($method);
+
+        $this->getUserRepository()->add(UserMother::from(
+            userId: UserId::generate(),
+            username: $username,
+            role: Role::from($role),
+            twoFactorMethod: $twoFactorMethod,
+            totpSecret: TwoFactorMethod::Totp === $twoFactorMethod ? InMemoryTotpAuthenticator::SECRET : null,
+        ));
+    }
+
     private function addUserWithTwoFactorMethod(string $username, UserId $userId, ?AccountId $accountId, TwoFactorMethod $method): void
     {
         $user = UserMother::from(
@@ -355,6 +369,35 @@ final class SecurityContext implements Context
 
         Assert::assertTrue($response->isRedirect(), sprintf('La respuesta a "%s" no es una redirección (%d)', $path, $response->getStatusCode()));
         Assert::assertEquals($this->client->resolvePath($target), parse_url((string) $response->headers->get('Location'), PHP_URL_PATH));
+    }
+
+    #[Then('going to :path with csrf token :tokenId redirects to :target')]
+    public function goingToWithCsrfTokenRedirectsTo(string $path, string $tokenId, string $target): void
+    {
+        $token = $this->client->getContainer()->get(CsrfTokenManagerInterface::class)->getToken($tokenId)->getValue();
+        $separator = str_contains($path, '?') ? '&' : '?';
+
+        $this->client->catchExceptions(true);
+
+        try {
+            $this->client->request('GET', $path . $separator . '_token=' . urlencode($token), ['HTTP_SEC_FETCH_SITE' => 'same-origin']);
+        } finally {
+            $this->client->catchExceptions(false);
+        }
+
+        $response = $this->client->getResponse();
+
+        Assert::assertTrue($response->isRedirect(), sprintf('La respuesta a "%s" no es una redirección (%d)', $path, $response->getStatusCode()));
+        Assert::assertEquals($this->client->resolvePath($target), parse_url((string) $response->headers->get('Location'), PHP_URL_PATH));
+    }
+
+    #[Then('the redirection does not contain :text')]
+    public function theRedirectionDoesNotContain(string $text): void
+    {
+        $response = $this->client->getResponse();
+
+        Assert::assertTrue($response->isRedirect(), sprintf('La respuesta no es una redirección (%d)', $response->getStatusCode()));
+        Assert::assertStringNotContainsString($text, (string) $response->headers->get('Location'));
     }
 
     #[Then('user :username has two factor method :method')]

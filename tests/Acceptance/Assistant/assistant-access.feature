@@ -43,7 +43,7 @@ Feature:
         Given user "superadmin@dediez.software" with role "ROLE_SUPER_ADMIN" exists
         Given user "admin2@dediez.software" with role "ROLE_ADMIN" exists
         When I am logged as "superadmin@dediez.software"
-        When I go to "/es/?_switch_user=admin2@dediez.software"
+        When I go to "/es/?_switch_user=admin2@dediez.software" with csrf token "switch_user"
         When I go to "/es/profile"
         Then I do not see a text "data-assistant-toggle"
         When I go to "/es/assistant/panel"
@@ -93,7 +93,7 @@ Feature:
         Given user "admin2@dediez.software" with role "ROLE_ADMIN" exists
         Given conversation "Del otro admin" with id "0190f3a4-1b2c-7d3e-8f40-0000000000c1" of user "admin2@dediez.software" exists
         When I am logged as "superadmin@dediez.software"
-        When I go to "/es/?_switch_user=admin2@dediez.software"
+        When I go to "/es/?_switch_user=admin2@dediez.software" with csrf token "switch_user"
         When I go to "<path>"
         Then the response status should be 403
 
@@ -122,7 +122,7 @@ Feature:
         Given user "admin2@dediez.software" with role "ROLE_ADMIN" exists
         Given a proposed plan with id "0190f3a4-1b2c-7d3e-8f40-0000000000d1" in conversation "0190f3a4-1b2c-7d3e-8f40-0000000000c1" of user "admin2@dediez.software" exists
         When I am logged as "superadmin@dediez.software"
-        When I go to "/es/?_switch_user=admin2@dediez.software"
+        When I go to "/es/?_switch_user=admin2@dediez.software" with csrf token "switch_user"
         When I execute the plan "0190f3a4-1b2c-7d3e-8f40-0000000000d1"
         Then the response status should be 403
         When I post the message "Hola" to the assistant

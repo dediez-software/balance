@@ -1,5 +1,5 @@
 {% extends '@shared/layout/email.html.twig' %}
 
 {% block content %}
-    {{ body | raw }}
+    {{ body | notification_body }}
 {% endblock %}

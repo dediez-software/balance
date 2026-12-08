@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Infrastructure\Symfony\Form\Type;
 
 use App\Library\Application\Folder\CurrentAccountFolders;
+use App\Library\Application\Media\MediaAuthorizer;
 use App\Library\Application\Media\Share\ShareMediaRequest;
 use App\Library\Application\Media\Share\ShareMediaService;
 use App\Library\Domain\Model\Folder\Folder;
@@ -14,6 +15,7 @@ use App\Library\Domain\Model\Media\MediaNotFoundException;
 use App\Library\Domain\Model\Media\MediaRepository;
 use App\Library\Domain\Model\Media\MediaType;
 use App\Library\Domain\Model\Media\MediaVisibility;
+use App\Security\Application\Action;
 use App\Security\Application\UnauthorizedActionException;
 use App\Security\Domain\Model\User\User;
 use App\Security\Infrastructure\Symfony\Security\LoggedUser;
@@ -54,6 +56,7 @@ class MediaPickerType extends AbstractType
         private readonly UrlGeneratorInterface $urlGenerator,
         private readonly CsrfTokenManagerInterface $csrfTokenManager,
         private readonly CurrentAccountFolders $folders,
+        private readonly MediaAuthorizer $authorizer,
     ) {}
 
     /**
@@ -101,8 +104,7 @@ class MediaPickerType extends AbstractType
 
             try {
                 ($this->shareMedia)(new ShareMediaRequest($mediaId, $visibility), $user);
-            } catch (MediaNotFoundException) {
-            } catch (UnauthorizedActionException) {
+            } catch (MediaNotFoundException|UnauthorizedActionException) {
                 $form->addError(new FormError('No puedes usar ese archivo en este campo'));
             }
         }
@@ -190,6 +192,12 @@ class MediaPickerType extends AbstractType
             return [];
         }
 
+        $user = $this->loggedUser->getLoggedUserOrNull();
+
+        if (!$user instanceof User) {
+            return [];
+        }
+
         $ids = is_array($data) ? $data : [$data];
 
         $selected = [];
@@ -197,7 +205,7 @@ class MediaPickerType extends AbstractType
         foreach ($ids as $id) {
             $media = $this->repository->find($id instanceof MediaId ? $id : new MediaId((string) $id));
 
-            if (!$media instanceof Media) {
+            if (!$media instanceof Media || !$this->authorizer->canDoThat($media, Action::View, $user)) {
                 continue;
             }
 
