@@ -6,11 +6,13 @@ namespace App\Security\Infrastructure\Symfony\Security;
 
 use App\Security\Application\Action;
 use App\Security\Application\User\UserAuthorizer;
+use App\Security\Domain\Model\User\Role;
 use App\Security\Domain\Model\User\User;
 use App\Security\Domain\Model\User\UserRepository;
 use App\Security\Infrastructure\Symfony\Security\TwoFactor\TwoFactorToken;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\Voter;
+use Symfony\Component\Security\Core\Role\RoleHierarchyInterface;
 
 /**
  * @extends Voter<string, SecurityUser>
@@ -20,6 +22,7 @@ class UserImpersonationVoter extends Voter
     public function __construct(
         private readonly UserRepository $userRepository,
         private readonly UserAuthorizer $userAuthorizer,
+        private readonly RoleHierarchyInterface $roleHierarchy,
     ) {}
 
     protected function supports(string $attribute, mixed $subject): bool
@@ -30,6 +33,10 @@ class UserImpersonationVoter extends Voter
     protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token): bool
     {
         if ($token instanceof TwoFactorToken) {
+            return false;
+        }
+
+        if (!in_array(Role::User->value, $this->roleHierarchy->getReachableRoleNames($token->getRoleNames()), true)) {
             return false;
         }
 

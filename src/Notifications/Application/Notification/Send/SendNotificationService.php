@@ -6,8 +6,10 @@ namespace App\Notifications\Application\Notification\Send;
 
 use App\Notifications\Application\Notification\Deliver\DeliverNotificationRequest;
 use App\Notifications\Application\Notification\NotificationAuthorizer;
+use App\Notifications\Application\Notification\NotificationBodySanitizer;
 use App\Notifications\Domain\Model\Notification\AudienceType;
 use App\Notifications\Domain\Model\Notification\Notification;
+use App\Notifications\Domain\Model\Notification\NotificationChannel;
 use App\Notifications\Domain\Model\Notification\NotificationId;
 use App\Security\Application\Action as SecurityAction;
 use App\Security\Domain\Model\Account\AccountId;
@@ -31,6 +33,7 @@ class SendNotificationService implements CommandHandler
     public function __construct(
         private readonly UserRepository $userRepository,
         private readonly NotificationAuthorizer $authorizer,
+        private readonly NotificationBodySanitizer $bodySanitizer,
     ) {}
 
     public function __invoke(SendNotificationRequest $request, User $user): SendNotificationResponse
@@ -38,16 +41,19 @@ class SendNotificationService implements CommandHandler
         $this->authorizer->denyUnlessCanDoThat(new Notification(NotificationId::generate()), SecurityAction::Register, $user);
 
         $recipients = $this->resolveRecipients($request);
+        $sanitizedBody = $this->bodySanitizer->sanitize($request->body);
 
         foreach ($recipients as $recipient) {
             foreach ($request->channels as $channel) {
+                $body = in_array($channel, [NotificationChannel::Internal, NotificationChannel::Email], true) ? $sanitizedBody : $request->body;
+
                 CommandBusDispatcher::instance()->dispatch(
                     new DeferredCommand(
                         command: new DeliverNotificationRequest(
                             recipientId: (string) $recipient->id(),
                             channel: $channel,
                             subject: $request->subject,
-                            body: $request->body,
+                            body: $body,
                             accountId: null !== $recipient->accountId() ? (string) $recipient->accountId() : null,
                             sentBy: (string) $user->id(),
                         ),

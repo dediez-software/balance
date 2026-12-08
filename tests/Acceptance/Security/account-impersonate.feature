@@ -86,7 +86,7 @@ Feature:
         Given user "superadmin@dediez.software" with role "ROLE_SUPER_ADMIN" of account "admin-account-id" exists
         Given user "user1@dediez.software" with role "ROLE_USER" exists
         When I am logged as "superadmin@dediez.software"
-        When I go to "/es/?_switch_user=user1@dediez.software"
+        When I go to "/es/?_switch_user=user1@dediez.software" with csrf token "switch_user"
         When I go to "/es/profile"
         Then the response status should be 200
         Then I do not see a text "Cambiar de cuenta"

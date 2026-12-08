@@ -6,6 +6,7 @@ namespace App\Security\Infrastructure\Symfony\Security;
 
 use App\Security\Application\Action;
 use App\Security\Application\Authorizer;
+use App\Security\Infrastructure\Symfony\Security\TwoFactor\TwoFactorToken;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
 use Symfony\Component\Security\Core\Authorization\Voter\Voter;
@@ -35,6 +36,10 @@ class AuthorizerVoter extends Voter
 
     protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token, ?Vote $vote = null): bool
     {
+        if ($token instanceof TwoFactorToken) {
+            return false;
+        }
+
         $authorizer = $this->authorizerFactory->createFor($subject);
 
         if (!$authorizer instanceof Authorizer) {

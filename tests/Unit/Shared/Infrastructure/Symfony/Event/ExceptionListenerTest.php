@@ -11,6 +11,7 @@ use App\Shared\Infrastructure\Symfony\Event\ExceptionListener;
 use App\Tests\Unit\Security\Domain\Model\Account\AccountRepositoryMother;
 use App\Tests\Unit\Shared\Application\CurrentAccount\StubCurrentAccountIdProvider;
 use App\Tests\Unit\Shared\Application\CurrentRoles\StubCurrentRolesProvider;
+use App\Tests\Unit\Shared\Infrastructure\ErrorReport\SensitivePathRedactorMother;
 use App\Tests\Unit\Shared\Infrastructure\ErrorReport\StubLoggedUser;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
@@ -73,6 +74,7 @@ class ExceptionListenerTest extends TestCase
                 currentAccountIdProvider: new StubCurrentAccountIdProvider(),
                 currentRolesProvider: new StubCurrentRolesProvider(),
                 accountRepository: AccountRepositoryMother::inMemory(),
+                pathRedactor: SensitivePathRedactorMother::withTestRoutes(),
                 environment: 'test',
             ),
             $this->notifier,

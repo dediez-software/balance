@@ -11,6 +11,7 @@ use App\Library\Domain\Model\Media\MediaType;
 use App\Library\Domain\Model\Media\MediaVisibility;
 use App\Library\Infrastructure\Symfony\Form\Type\MediaPickerType;
 use App\Security\Domain\Model\Account\AccountId;
+use App\Security\Domain\Model\User\Role;
 use App\Security\Infrastructure\Symfony\Security\LoggedUser;
 use App\Tests\Unit\Library\Domain\Model\Folder\FolderMother;
 use App\Tests\Unit\Library\Domain\Model\Media\MediaMother;
@@ -42,6 +43,8 @@ class MediaPickerTypeTest extends KernelTestCase
         $media = MediaMother::uploadedMedia();
 
         $this->getRepository()->add($media);
+
+        $this->logUser();
 
         $view = $this->createForm($media->id())->createView();
 
@@ -176,11 +179,37 @@ class MediaPickerTypeTest extends KernelTestCase
         $this->assertEquals(MediaVisibility::Account, $mediaPersisted->visibility());
     }
 
+    public function testItDoesNotExposeAForeignSelectedMedia(): void
+    {
+        $media = MediaMother::fromNameAndAccount('foreign.png', AccountId::generate());
+
+        $this->getRepository()->add($media);
+
+        self::getContainer()->get(LoggedUser::class)->forceUser(UserMother::fromUsernameAndRoleAndAccount('user', Role::User, AccountId::generate()));
+
+        $view = $this->createForm($media->id())->createView();
+
+        $this->assertSame([], $view->children['picture']->vars['selected']);
+    }
+
+    public function testAnUnknownMediaIsRejectedLikeAForeignOne(): void
+    {
+        $this->logUser();
+
+        $form = $this->createForm(visibility: MediaVisibility::System);
+
+        $form->submit(['picture' => (string) MediaId::generate()]);
+
+        $this->assertStringContainsString('No puedes usar ese archivo', (string) $form->getErrors(true));
+    }
+
     public function testItRendersTheWidget(): void
     {
         $media = MediaMother::uploadedMedia();
 
         $this->getRepository()->add($media);
+
+        $this->logUser();
 
         $html = $this->renderWidget($this->createForm($media->id())->createView());
 
@@ -221,6 +250,8 @@ class MediaPickerTypeTest extends KernelTestCase
         $media = MediaMother::uploadedMedia();
 
         $this->getRepository()->add($media);
+
+        $this->logUser();
 
         $empty = $this->renderWidget($this->createForm()->createView());
         $selected = $this->renderWidget($this->createForm($media->id())->createView());

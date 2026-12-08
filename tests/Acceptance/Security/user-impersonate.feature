@@ -8,6 +8,7 @@ Feature:
         When I go to "/es/admin/users"
         Then the response status should be 200
         Then I see a text "_switch_user=user1@dediez.software"
+        Then I see a text "_token="
 
     Scenario: As admin I do not see the impersonate action in the users list
         Given user "admin@dediez.software" with role "ROLE_ADMIN" exists
@@ -21,7 +22,7 @@ Feature:
         Given user "superadmin@dediez.software" with role "ROLE_SUPER_ADMIN" exists
         Given user "user1@dediez.software" with role "ROLE_USER" exists
         When I am logged as "superadmin@dediez.software"
-        When I go to "/es/?_switch_user=user1@dediez.software"
+        When I go to "/es/?_switch_user=user1@dediez.software" with csrf token "switch_user"
         When I go to "/es/profile"
         When I submit a form with "preferredLocale:en" and button "Guardar"
         Then the recorded events of "user1@dediez.software" are impersonated by "superadmin@dediez.software"
@@ -30,7 +31,7 @@ Feature:
         Given user "superadmin@dediez.software" with role "ROLE_SUPER_ADMIN" exists
         Given user "user1@dediez.software" with role "ROLE_USER" exists
         When I am logged as "superadmin@dediez.software"
-        When I go to "/es/?_switch_user=user1@dediez.software"
+        When I go to "/es/?_switch_user=user1@dediez.software" with csrf token "switch_user"
         When I go to "/es/profile"
         Then the response status should be 200
         Then I see a text "Volver a mi usuario"
@@ -48,7 +49,7 @@ Feature:
         Given user "superadmin@dediez.software" with role "ROLE_SUPER_ADMIN" exists
         Given user "user1@dediez.software" with role "ROLE_USER" exists
         When I am logged as "superadmin@dediez.software"
-        When I go to "/es/?_switch_user=user1@dediez.software"
+        When I go to "/es/?_switch_user=user1@dediez.software" with csrf token "switch_user"
         When I go to "/es/?_switch_user=_exit"
         When I go to "/es/profile"
         Then the response status should be 200
@@ -58,7 +59,7 @@ Feature:
         Given user "admin@dediez.software" with role "ROLE_ADMIN" exists
         Given user "user1@dediez.software" with role "ROLE_USER" exists
         When I am logged as "admin@dediez.software"
-        When I go to "/es/?_switch_user=user1@dediez.software"
+        When I go to "/es/?_switch_user=user1@dediez.software" with csrf token "switch_user"
         Then the response status should be 403
 
     Scenario: Events performed without impersonation are not marked as impersonated
@@ -73,14 +74,14 @@ Feature:
         Given inactive account "InactiveAccount" with id "inactive-account-id" exists
         Given user "inactive@dediez.software" with role "ROLE_USER" of account "inactive-account-id" exists
         When I am logged as "superadmin@dediez.software"
-        When I go to "/es/?_switch_user=inactive@dediez.software"
+        When I go to "/es/?_switch_user=inactive@dediez.software" with csrf token "switch_user"
         Then the response status should be 403
 
     Scenario: Starting and ending an impersonation are recorded
         Given user "superadmin@dediez.software" with role "ROLE_SUPER_ADMIN" exists
         Given user "user1@dediez.software" with role "ROLE_USER" exists
         When I am logged as "superadmin@dediez.software"
-        When I go to "/es/?_switch_user=user1@dediez.software"
+        When I go to "/es/?_switch_user=user1@dediez.software" with csrf token "switch_user"
         Then an event "userImpersonationStarted" is recorded for user "user1@dediez.software"
         When I go to "/es/?_switch_user=_exit"
         Then an event "userImpersonationEnded" is recorded for user "user1@dediez.software"
@@ -90,8 +91,8 @@ Feature:
         Given user "user1@dediez.software" with role "ROLE_USER" exists
         Given user "user2@dediez.software" with role "ROLE_USER" exists
         When I am logged as "superadmin@dediez.software"
-        When I go to "/es/?_switch_user=user1@dediez.software"
-        When I go to "/es/?_switch_user=user2@dediez.software"
+        When I go to "/es/?_switch_user=user1@dediez.software" with csrf token "switch_user"
+        When I go to "/es/?_switch_user=user2@dediez.software" with csrf token "switch_user"
         When I go to "/es/profile"
         Then the response status should be 200
         Then I see a text "Suplantando a user2@dediez.software"
@@ -102,6 +103,23 @@ Feature:
         Given user "superadmin@dediez.software" with role "ROLE_SUPER_ADMIN" exists
         Given user "user1@dediez.software" with role "ROLE_USER" exists
         When I am logged as "superadmin@dediez.software"
-        When I go to "/es/?_switch_user=user1@dediez.software"
+        When I go to "/es/?_switch_user=user1@dediez.software" with csrf token "switch_user"
         When I go to "/es/logout" with csrf token "logout" as "_csrf_token"
         Then an event "userImpersonationEnded" is recorded for user "user1@dediez.software"
+
+    Scenario: Switching user without csrf token is forbidden
+        Given user "superadmin@dediez.software" with role "ROLE_SUPER_ADMIN" exists
+        Given user "user1@dediez.software" with role "ROLE_USER" exists
+        When I am logged as "superadmin@dediez.software"
+        When I go to "/es/?_switch_user=user1@dediez.software"
+        Then the response status should be 403
+        When I go to "/es/profile"
+        Then I do not see a text "Suplantando a"
+
+    Scenario: After switching user the token is not left in the URL
+        Given user "superadmin@dediez.software" with role "ROLE_SUPER_ADMIN" exists
+        Given user "user1@dediez.software" with role "ROLE_USER" exists
+        When I am logged as "superadmin@dediez.software"
+        When I go to "/es/?_switch_user=user1@dediez.software" with csrf token "switch_user"
+        Then the response redirects to "/es/"
+        Then the redirection does not contain "_token"
