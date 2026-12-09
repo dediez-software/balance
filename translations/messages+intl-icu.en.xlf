@@ -14393,6 +14393,10 @@
         <source>Ya tienes un pago en curso para este resultado. Termínalo o espera una hora para empezar otro.</source>
         <target>You already have a payment in progress for this result. Finish it or wait an hour to start another one.</target>
       </trans-unit>
+      <trans-unit id="HGEf1Oi" resname="Todos los campos están configurados. Pulse Continuar para iniciar la importación.">
+        <source>Todos los campos están configurados. Pulse Continuar para iniciar la importación.</source>
+        <target>All fields are configured. Click Continue to start the import.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

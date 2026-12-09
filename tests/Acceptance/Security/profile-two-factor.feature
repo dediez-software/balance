@@ -121,6 +121,13 @@ Feature:
         Then the response status should be 403
         Then user "user@dediez.software" has two factor method "Email"
 
+    Scenario: Disabling the second factor from an image request is denied even with the token
+        Given user "user@dediez.software" with two factor method "Email" exists
+        When I am logged as "user@dediez.software"
+        When I go to "/es/profile/two-factor/disable" with csrf token "two-factor-disable" as "_token" and header "Sec-Fetch-Dest" "image"
+        Then the response status should be 403
+        Then user "user@dediez.software" has two factor method "Email"
+
     Scenario: The second factor cannot be disabled in required mode
         Given two factor authentication is required
         And user "user@dediez.software" with two factor method "Email" exists

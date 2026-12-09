@@ -28,6 +28,25 @@ Feature:
         Then I see a text "&lt;b&gt;legacy&lt;/b&gt;"
         Then I do not see a text "<b>legacy</b>"
 
+    Scenario: An image in the name of a folder is not rendered in the events log
+        Given user "admin@dediez.software" with role "ROLE_ADMIN" exists
+        Given user with id "aaaaaaaa-0000-0000-0000-000000000010" has registered folder "<img src='/injected-image'>Fotos"
+        When I am logged as "admin@dediez.software"
+        When I go to "/es/admin/events"
+        Then the response status should be 200
+        Then I see a text "Fotos"
+        Then I do not see a text "/injected-image"
+
+    Scenario: Inline formatting in the name of a folder is kept without its attributes in the events log
+        Given user "admin@dediez.software" with role "ROLE_ADMIN" exists
+        Given user with id "aaaaaaaa-0000-0000-0000-000000000011" has registered folder "<b class='x'>Fotos</b>"
+        When I am logged as "admin@dediez.software"
+        When I go to "/es/admin/events"
+        Then the response status should be 200
+        Then I see a text "<b>Fotos</b>"
+        Then I do not see a text "class='x'"
+        Then I do not see a text "<b class="
+
     Scenario: A removed user is shown struck through in the events log
         Given user "admin@dediez.software" with role "ROLE_ADMIN" exists
         Given user with id "ffffffff-0000-0000-0000-000000000009" has logged in

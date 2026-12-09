@@ -7,6 +7,7 @@ namespace App\DataExchange\Infrastructure\Persistence\Writer;
 use App\DataExchange\Domain\Model\Exportation\ExportationFormat;
 use App\DataExchange\Domain\Model\Exportation\ExportWriter;
 use App\DataExchange\Domain\Model\Exportation\NotExportedException;
+use App\Shared\Infrastructure\Spreadsheet\SpreadsheetFormulaGuard;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Cell\StringCell;
 use OpenSpout\Common\Entity\Row;
@@ -16,8 +17,6 @@ use OpenSpout\Writer\XLSX\Writer as XlsxWriter;
 
 class SpreadsheetWriter implements ExportWriter
 {
-    private const array FORMULA_PREFIXES = ['=', '+', '-', '@', "\t", "\r"];
-
     private ?AbstractWriter $writer = null;
 
     private ?ExportationFormat $format = null;
@@ -53,12 +52,12 @@ class SpreadsheetWriter implements ExportWriter
 
     private function cell(bool|float|int|string|null $value): Cell
     {
-        if (!is_string($value) || '' === $value || !in_array($value[0], self::FORMULA_PREFIXES, true)) {
+        if (!is_string($value) || !SpreadsheetFormulaGuard::isFormula($value)) {
             return Cell::fromValue($value);
         }
 
         return ExportationFormat::Csv === $this->format
-            ? new StringCell("'" . $value, null)
+            ? new StringCell(SpreadsheetFormulaGuard::neutralize($value), null)
             : new StringCell($value, null);
     }
 

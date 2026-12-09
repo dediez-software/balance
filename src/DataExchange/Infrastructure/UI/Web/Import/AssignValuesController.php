@@ -16,6 +16,7 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Component\Translation\TranslatableMessage;
 
 #[Route('/{code}/import/{id}/assign-values', name: 'import_assign_values')]
@@ -29,6 +30,7 @@ class AssignValuesController extends AbstractController
         LoggedUser $loggedUser,
         RecallImportationChoicesService $recallChoices,
         Request $request,
+        CsrfTokenManagerInterface $csrfTokenManager,
     ): Response {
         $importationType = $this->getImportationTypeOrNotFound($code);
 
@@ -39,10 +41,6 @@ class AssignValuesController extends AbstractController
         $definitions = $importationType->assignValueDefinitions();
 
         $notConfiguredFields = array_filter(array_keys($definitions), fn(int|string $field): bool => !$importation->configurationForField($field) instanceof ImportationColumnConfiguration);
-
-        if (0 === count($notConfiguredFields)) {
-            return $this->redirectToRoute('import_finish', ['code' => $code, 'id' => $importation->id()]);
-        }
 
         $defaultValues = $importation->defaultValues();
 
@@ -70,7 +68,7 @@ class AssignValuesController extends AbstractController
             if (!$response instanceof CommandResponse) {
                 $this->addFlash('danger', new TranslatableMessage('Hay errores en la configuración de los distintos campos. Por favor, revise el formulario.'));
             } else {
-                return $this->redirectToRoute('import_finish', ['code' => $code, 'id' => $importation->id()]);
+                return $this->redirectToRoute('import_finish', ['code' => $code, 'id' => $importation->id(), '_token' => $csrfTokenManager->getToken('import-finish')->getValue()]);
             }
         }
 

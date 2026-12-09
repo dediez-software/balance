@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Security\Infrastructure\Symfony\Event;
 
 use App\Security\Infrastructure\Symfony\Event\SwitchUserCsrfListener;
+use App\Shared\Infrastructure\Symfony\Security\FetchMetadataGuard;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -57,6 +58,38 @@ class SwitchUserCsrfListenerTest extends TestCase
         $this->expectException(AccessDeniedHttpException::class);
 
         $this->createSUT()($this->eventFor(Request::create('/es/users', 'GET', ['_switch_user' => 'user', '_token' => 'invalid'])));
+    }
+
+    public function testAnImageRequestIsDeniedEvenWithAValidToken(): void
+    {
+        $request = Request::create('/es/users', 'GET', ['_switch_user' => 'user', '_token' => self::VALID_TOKEN]);
+        $request->headers->set('Sec-Fetch-Dest', 'image');
+
+        $this->expectException(AccessDeniedHttpException::class);
+
+        $this->createSUT()($this->eventFor($request));
+    }
+
+    public function testACrossSiteRequestIsDeniedEvenWithAValidToken(): void
+    {
+        $request = Request::create('/es/users', 'GET', ['_switch_user' => 'user', '_token' => self::VALID_TOKEN]);
+        $request->headers->set('Sec-Fetch-Dest', 'document');
+        $request->headers->set('Sec-Fetch-Site', 'cross-site');
+
+        $this->expectException(AccessDeniedHttpException::class);
+
+        $this->createSUT()($this->eventFor($request));
+    }
+
+    public function testANavigationFromTheSameOriginWithAValidTokenIsAllowed(): void
+    {
+        $request = Request::create('/es/users', 'GET', ['_switch_user' => 'user', '_token' => self::VALID_TOKEN]);
+        $request->headers->set('Sec-Fetch-Dest', 'document');
+        $request->headers->set('Sec-Fetch-Site', 'same-origin');
+
+        $this->createSUT()($this->eventFor($request));
+
+        $this->assertSame('user', $request->query->get('_switch_user'));
     }
 
     public function testExitingWithoutTokenIsAllowed(): void
@@ -131,7 +164,7 @@ class SwitchUserCsrfListenerTest extends TestCase
             {
                 return SwitchUserCsrfListener::TOKEN_ID === $token->getId() && $this->validToken === $token->getValue();
             }
-        });
+        }, new FetchMetadataGuard());
     }
 
     private function eventFor(Request $request, int $requestType = HttpKernelInterface::MAIN_REQUEST): RequestEvent

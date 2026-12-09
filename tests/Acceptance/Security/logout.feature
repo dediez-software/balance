@@ -12,3 +12,11 @@ Feature:
         When I am logged as "user@dediez.software"
         When I go to "/es/logout"
         Then the response status should be 403
+
+    Scenario: A logout from an image request is refused even with the token
+        Given user "user@dediez.software" with role "ROLE_USER" exists
+        When I am logged as "user@dediez.software"
+        When I go to "/es/logout" with csrf token "logout" as "_csrf_token" and header "Sec-Fetch-Dest" "image"
+        Then the response status should be 403
+        When I go to "/es/profile"
+        Then the response status should be 200

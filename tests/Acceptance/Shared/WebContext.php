@@ -18,16 +18,11 @@ use Behat\Step\Then;
 use Behat\Step\When;
 use PHPUnit\Framework\Assert;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
-use Symfony\Component\BrowserKit\Cookie;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\DomCrawler\Field\ChoiceFormField;
 use Symfony\Component\DomCrawler\Field\FileFormField;
-use Symfony\Component\HttpFoundation\Exception\SessionNotFoundException;
-use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\Security\Core\Exception\LogoutException;
-use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 
 final class WebContext implements Context
 {
@@ -141,10 +136,22 @@ final class WebContext implements Context
     #[When('I go to :path with csrf token :tokenId as :parameter')]
     public function iGoToWithCsrfToken(string $path, string $tokenId, string $parameter = '_token'): void
     {
-        $token = $this->csrfToken($tokenId);
+        $token = $this->client->csrfToken($tokenId);
         $separator = str_contains($path, '?') ? '&' : '?';
 
         $this->client->request('GET', $path . $separator . $parameter . '=' . urlencode($token), ['HTTP_SEC_FETCH_SITE' => 'same-origin']);
+    }
+
+    #[When('I go to :path with csrf token :tokenId as :parameter and header :name :value')]
+    public function iGoToWithCsrfTokenAndHeader(string $path, string $tokenId, string $parameter, string $name, string $value): void
+    {
+        $token = $this->client->csrfToken($tokenId);
+        $separator = str_contains($path, '?') ? '&' : '?';
+
+        $this->client->request('GET', $path . $separator . $parameter . '=' . urlencode($token), [
+            'HTTP_SEC_FETCH_SITE' => 'same-origin',
+            'HTTP_' . strtoupper(str_replace('-', '_', $name)) => $value,
+        ]);
     }
 
     #[When('I go to :path from the same origin')]
@@ -156,56 +163,13 @@ final class WebContext implements Context
     #[When('I request :path by ajax with csrf token :tokenId')]
     public function iRequestByAjaxWithCsrfToken(string $path, string $tokenId): void
     {
-        $token = $this->csrfToken($tokenId);
+        $token = $this->client->csrfToken($tokenId);
         $separator = str_contains($path, '?') ? '&' : '?';
 
         $this->client->request('GET', $path . $separator . '_token=' . urlencode($token), [
             'HTTP_SEC_FETCH_SITE' => 'same-origin',
             'HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest',
         ]);
-    }
-
-    private function csrfToken(string $tokenId): string
-    {
-        $tokenManager = $this->client->getContainer()->get(CsrfTokenManagerInterface::class);
-
-        try {
-            return $tokenManager->getToken($tokenId)->getValue();
-        } catch (SessionNotFoundException) {
-            return $this->sessionCsrfToken($tokenManager, $tokenId);
-        }
-    }
-
-    private function sessionCsrfToken(CsrfTokenManagerInterface $tokenManager, string $tokenId): string
-    {
-        $container = $this->client->getContainer();
-        $cookieJar = $this->client->getCookieJar();
-        $session = $container->get('session.factory')->createSession();
-        $sessionCookie = $cookieJar->get($session->getName());
-
-        if ($sessionCookie instanceof Cookie) {
-            $session->setId($sessionCookie->getValue());
-        }
-
-        $request = new Request();
-        $request->setSession($session);
-
-        $requestStack = $container->get(RequestStack::class);
-        $requestStack->push($request);
-
-        try {
-            $token = $tokenManager->getToken($tokenId)->getValue();
-        } finally {
-            $requestStack->pop();
-        }
-
-        $session->save();
-
-        if (!$sessionCookie instanceof Cookie) {
-            $cookieJar->set(new Cookie($session->getName(), $session->getId()));
-        }
-
-        return $token;
     }
 
     #[When('I press :text')]
