@@ -116,6 +116,15 @@ Feature:
         When I go to "/es/profile"
         Then I do not see a text "Suplantando a"
 
+    Scenario: Impersonating from an image request is denied even with the token
+        Given user "superadmin@dediez.software" with role "ROLE_SUPER_ADMIN" exists
+        Given user "user1@dediez.software" with role "ROLE_USER" exists
+        When I am logged as "superadmin@dediez.software"
+        When I go to "/es/?_switch_user=user1@dediez.software" with csrf token "switch_user" as "_token" and header "Sec-Fetch-Dest" "image"
+        Then the response status should be 403
+        When I go to "/es/profile"
+        Then I do not see a text "Suplantando a"
+
     Scenario: After switching user the token is not left in the URL
         Given user "superadmin@dediez.software" with role "ROLE_SUPER_ADMIN" exists
         Given user "user1@dediez.software" with role "ROLE_USER" exists

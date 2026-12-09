@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Shared\Infrastructure\Symfony\Event;
 
 use App\Shared\Infrastructure\Symfony\Event\CsrfProtectedListener;
+use App\Shared\Infrastructure\Symfony\Security\FetchMetadataGuard;
 use App\Shared\Infrastructure\UI\Web\CsrfProtected;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
@@ -132,7 +133,7 @@ class CsrfProtectedListenerTest extends TestCase
             {
                 return $this->tokenId === $token->getId() && $this->validToken === $token->getValue();
             }
-        });
+        }, new FetchMetadataGuard());
     }
 
     private function eventFor(Request $request, bool $protected = true): ControllerEvent

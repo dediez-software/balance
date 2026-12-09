@@ -113,6 +113,18 @@ final class WebContext implements Context
         $this->client->request('GET', $path . $separator . $parameter . '=' . urlencode($token), ['HTTP_SEC_FETCH_SITE' => 'same-origin']);
     }
 
+    #[When('I go to :path with csrf token :tokenId as :parameter and header :name :value')]
+    public function iGoToWithCsrfTokenAndHeader(string $path, string $tokenId, string $parameter, string $name, string $value): void
+    {
+        $token = $this->client->csrfToken($tokenId);
+        $separator = str_contains($path, '?') ? '&' : '?';
+
+        $this->client->request('GET', $path . $separator . $parameter . '=' . urlencode($token), [
+            'HTTP_SEC_FETCH_SITE' => 'same-origin',
+            'HTTP_' . strtoupper(str_replace('-', '_', $name)) => $value,
+        ]);
+    }
+
     #[When('I go to :path from the same origin')]
     public function iGoToFromTheSameOrigin(string $path): void
     {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Security\Infrastructure\Symfony\Event;
 
+use App\Shared\Infrastructure\Symfony\Security\FetchMetadataGuard;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -22,6 +23,7 @@ class SwitchUserCsrfListener
 
     public function __construct(
         private readonly CsrfTokenManagerInterface $csrfTokenManager,
+        private readonly FetchMetadataGuard $fetchMetadataGuard,
     ) {}
 
     public function __invoke(RequestEvent $event): void
@@ -40,6 +42,10 @@ class SwitchUserCsrfListener
 
         if (null === $username || '' === $username || self::EXIT_VALUE === $username) {
             return;
+        }
+
+        if (!$this->fetchMetadataGuard->isAllowed($request)) {
+            throw new AccessDeniedHttpException('Invalid CSRF token.');
         }
 
         $token = $request->query->getString(self::TOKEN_PARAMETER, $request->request->getString(self::TOKEN_PARAMETER));
