@@ -13,6 +13,7 @@ use App\Balance\Application\ProjectContribution\Quote\QuoteContributionService;
 use App\Balance\Application\ProjectContribution\Register\RegisterProjectContributionRequest;
 use App\Balance\Application\ProjectContribution\Register\RegisterProjectContributionService;
 use App\Balance\Domain\Model\Project\ProjectId;
+use App\Balance\Domain\Model\ProjectContribution\ContributionAlreadyInProgressException;
 use App\Balance\Domain\Model\ProjectContribution\ContributionAmountTooLowException;
 use App\Balance\Domain\Model\ProjectContribution\ContributionCalculator;
 use App\Balance\Domain\Model\ProjectContribution\InsufficientProjectCreditException;
@@ -226,6 +227,8 @@ final class ContributionCheckoutHandler
                 locale: LocaleGetter::locale(),
                 allowSharedCredit: $context->allowSharedCredit,
                 propertyId: $context->propertyId,
+                reservationHours: $context->reservationHours,
+                onePendingPerOrigin: $context->onePendingPerOrigin,
             ));
         } catch (InsufficientProjectCreditException) {
             $this->addFlash($request, 'danger', new TranslatableMessage('Este proyecto ya no tiene crédito suficiente para compensar tu huella.'));
@@ -236,6 +239,10 @@ final class ContributionCheckoutHandler
                 'El importe mínimo de una aportación es {min} €.',
                 ['{min}' => number_format(ContributionCalculator::MIN_TOTAL_AMOUNT, 2, ',', '.')],
             ));
+
+            return null;
+        } catch (ContributionAlreadyInProgressException) {
+            $this->addFlash($request, 'danger', new TranslatableMessage('Ya tienes un pago en curso para este resultado. Termínalo o espera una hora para empezar otro.'));
 
             return null;
         } catch (ProjectNotContributableException|\InvalidArgumentException $e) {

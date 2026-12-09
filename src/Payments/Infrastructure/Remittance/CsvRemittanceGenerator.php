@@ -6,6 +6,7 @@ namespace App\Payments\Infrastructure\Remittance;
 
 use App\Payments\Domain\Model\Payout\PayoutRemittanceGenerator;
 use App\Payments\Domain\Model\Payout\PayoutRemittanceLine;
+use App\Shared\Infrastructure\Spreadsheet\SpreadsheetFormulaGuard;
 
 class CsvRemittanceGenerator implements PayoutRemittanceGenerator
 {
@@ -39,12 +40,12 @@ class CsvRemittanceGenerator implements PayoutRemittanceGenerator
             fputcsv($handle, [
                 $line->endToEndId,
                 $executionDate->format('Y-m-d'),
-                $line->creditorName,
+                SpreadsheetFormulaGuard::neutralize($line->creditorName),
                 str_replace(' ', '', $line->iban),
                 (string) $line->bic,
                 number_format($line->amount, 2, '.', ''),
                 $line->currency,
-                $line->concept,
+                SpreadsheetFormulaGuard::neutralize($line->concept),
             ], ';', '"', '\\');
         }
 

@@ -43,7 +43,7 @@
                 />
             {% endif %}
             <twig:List:Action:Edit path="{{ path('admin_payees_edit', {'payeeId': element.id}) }}" />
-            <twig:List:Action:Block path="{{ path('admin_payees_block', {'payeeId': element.id}) }}" :blocked="element.isBlocked" />
+            <twig:List:Action:Block path="{{ path('admin_payees_block', {'payeeId': element.id, '_token': csrf_token('payee-block')}) }}" :blocked="element.isBlocked" />
         </td>
     </twig:List:Table>
 {% endblock %}

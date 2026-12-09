@@ -9,13 +9,14 @@ use App\Balance\Application\CreditPurchase\Cancel\CancelCreditPurchaseService;
 use App\Balance\Domain\Model\CreditPurchase\CreditPurchaseRepository;
 use App\Security\Application\UnauthorizedActionException;
 use App\Security\Infrastructure\Symfony\Security\LoggedUser;
+use App\Shared\Infrastructure\UI\Web\CsrfProtected;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Translation\TranslatableMessage;
 
 #[Route('/credits/purchases/{creditPurchaseId}/cancel', name: 'credit_purchases_cancel')]
+#[CsrfProtected('credit-purchase-cancel')]
 class CancelController extends AbstractController
 {
     use GetCreditPurchaseFromIdTrait;
@@ -25,7 +26,6 @@ class CancelController extends AbstractController
         CreditPurchaseRepository $creditPurchaseRepository,
         CancelCreditPurchaseService $cancelCreditPurchase,
         LoggedUser $loggedUser,
-        Request $request,
     ): Response {
         $creditPurchase = $this->getCreditPurchaseFromId($creditPurchaseId, $creditPurchaseRepository);
 
@@ -37,12 +37,6 @@ class CancelController extends AbstractController
             throw $this->createAccessDeniedException($e->getMessage());
         } catch (\Exception) {
             $this->addFlash('danger', new TranslatableMessage('No se ha podido cancelar la solicitud de créditos'));
-        }
-
-        $referer = $request->headers->get('referer');
-
-        if (null !== $referer) {
-            return $this->redirect($referer);
         }
 
         return $this->redirectToRoute('credits');

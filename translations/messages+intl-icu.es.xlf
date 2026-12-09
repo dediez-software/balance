@@ -14389,6 +14389,10 @@
         <source>Copia de seguridad del sistema terminada con el estado «{status}»: {copied} ficheros copiados, {failed} no copiados y {errors} errores registrados</source>
         <target>Copia de seguridad del sistema terminada con el estado «{status}»: {copied} ficheros copiados, {failed} no copiados y {errors} errores registrados</target>
       </trans-unit>
+      <trans-unit id="dSSN9r_" resname="Ya tienes un pago en curso para este resultado. Termínalo o espera una hora para empezar otro.">
+        <source>Ya tienes un pago en curso para este resultado. Termínalo o espera una hora para empezar otro.</source>
+        <target>Ya tienes un pago en curso para este resultado. Termínalo o espera una hora para empezar otro.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

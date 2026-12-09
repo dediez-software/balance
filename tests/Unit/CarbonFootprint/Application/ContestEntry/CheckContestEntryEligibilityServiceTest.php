@@ -124,14 +124,64 @@ class CheckContestEntryEligibilityServiceTest extends ContestApplicationTestCase
         $this->eligibility()($this->request($contest, originId: 'calc-1'));
     }
 
-    private function request(Contest $contest, string $originId = 'calc-1', string $country = 'ES', bool $consent = true, bool $adult = true): CheckContestEntryEligibilityRequest
+    public function testRejectsAPlusAliasOfAnEnteredEmail(): void
+    {
+        $contest = $this->store(ContestMother::published(accountId: self::ACCOUNT));
+        $this->storeEntry(ContestEntryMother::confirmed($contest, 1, email: 'ana@gmail.com', originId: 'calc-9'));
+
+        $this->expectException(ContestEntryAlreadyExistsException::class);
+
+        $this->eligibility()($this->request($contest, email: 'ana+2@gmail.com'));
+    }
+
+    public function testRejectsAGmailDotVariant(): void
+    {
+        $contest = $this->store(ContestMother::published(accountId: self::ACCOUNT));
+        $this->storeEntry(ContestEntryMother::confirmed($contest, 1, email: 'ana@gmail.com', originId: 'calc-9'));
+
+        $this->expectException(ContestEntryAlreadyExistsException::class);
+
+        $this->eligibility()($this->request($contest, email: 'a.na@gmail.com'));
+    }
+
+    public function testRejectsAGooglemailVariant(): void
+    {
+        $contest = $this->store(ContestMother::published(accountId: self::ACCOUNT));
+        $this->storeEntry(ContestEntryMother::confirmed($contest, 1, email: 'ana@gmail.com', originId: 'calc-9'));
+
+        $this->expectException(ContestEntryAlreadyExistsException::class);
+
+        $this->eligibility()($this->request($contest, email: 'ana@googlemail.com'));
+    }
+
+    public function testDotsAreSignificantOutsideGmail(): void
+    {
+        $contest = $this->store(ContestMother::published(accountId: self::ACCOUNT));
+        $this->storeEntry(ContestEntryMother::confirmed($contest, 1, email: 'ana@example.com', originId: 'calc-9'));
+
+        $response = $this->eligibility()($this->request($contest, email: 'a.na@example.com'));
+
+        $this->assertTrue($response->contest->id()->equals($contest->id()));
+    }
+
+    public function testThePendingEntryBeingResumedDoesNotBlockItself(): void
+    {
+        $contest = $this->store(ContestMother::published(accountId: self::ACCOUNT, participationMode: ContestParticipationMode::Compensation));
+        $pending = $this->storeEntry(ContestEntryMother::pending($contest, email: 'ana+1@gmail.com', originId: 'calc-1'));
+
+        $response = $this->eligibility()($this->request($contest, originId: 'calc-1', email: 'ana@gmail.com'));
+
+        $this->assertTrue($response->pendingEntry?->id()->equals($pending->id()));
+    }
+
+    private function request(Contest $contest, string $originId = 'calc-1', string $country = 'ES', bool $consent = true, bool $adult = true, string $email = 'ana@example.com'): CheckContestEntryEligibilityRequest
     {
         return new CheckContestEntryEligibilityRequest(
             contestId: $contest->id(),
             host: $contest->hostReferences()[0],
             origin: ProjectContributionOrigin::AttendeeSurveyResponse,
             originId: $originId,
-            email: 'ana@example.com',
+            email: $email,
             country: $country,
             consentAccepted: $consent,
             adultConfirmed: $adult,

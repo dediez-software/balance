@@ -44,7 +44,7 @@
             {% set carbonFootprint = event_carbon_footprint(element.id) %}
 
             {% if carbonFootprint is null and element | event_carbon_footprint | is_authorized('register') %}
-                <twig:List:Action:CarbonFootprint path="{{ path('events_carbon_footprint_register', {'eventId': element.id}) }}" />
+                <twig:List:Action:CarbonFootprint path="{{ path('events_carbon_footprint_register', {'eventId': element.id, '_token': csrf_token('event-carbon-footprint-register')}) }}" />
             {% elseif carbonFootprint | is_authorized('edit') %}
                 <twig:List:Action:CarbonFootprint path="{{ path('events_carbon_footprint_edit', {'eventId': element.id}) }}" />
             {% endif %}

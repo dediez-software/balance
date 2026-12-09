@@ -35,6 +35,7 @@ class CheckoutController extends AbstractController
 
     public function __construct(
         private PublicFormRateLimiter $propertyTripRateLimiter,
+        private int $publicReservationHours,
     ) {}
 
     public function __invoke(
@@ -68,6 +69,10 @@ class CheckoutController extends AbstractController
             throw $this->createAccessDeniedException('Token CSRF no válido');
         }
 
+        if ($request->isMethod('POST') && isset($request->request->all('contribution')['pay']) && !$this->propertyTripRateLimiter->checkPayment($request)) {
+            return new Response('Demasiados intentos. Por favor espere.', Response::HTTP_TOO_MANY_REQUESTS);
+        }
+
         $context = new ContributionContext(
             accountId: $accountId,
             co2eqKg: (float) $tripCalculation->emissions()->co2eq(),
@@ -77,6 +82,8 @@ class CheckoutController extends AbstractController
             token: $token,
             allowSharedCredit: true,
             propertyId: $link->property?->id(),
+            reservationHours: $this->publicReservationHours,
+            onePendingPerOrigin: true,
         );
         $contestHost = ContestPublicHandler::hostForTripCalculationLink($link->tripCalculationLink);
         $contest = $contestHandler->activeContest($contestHost);

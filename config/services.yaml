@@ -17,6 +17,7 @@ imports:
 
 parameters:
     app.contribution.reservation_hours: 12
+    app.contribution.public_reservation_hours: 1
     shared.assistant.suggestions:
         - '¿Qué cuentas están activas?'
         - 'Crea una cuenta nueva y registra en ella a un usuario.'

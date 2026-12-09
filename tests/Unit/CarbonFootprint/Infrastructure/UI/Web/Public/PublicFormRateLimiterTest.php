@@ -88,6 +88,26 @@ class PublicFormRateLimiterTest extends TestCase
         $this->assertFalse($sut->checkPlaces($request));
     }
 
+    public function testAcceptsThePaymentAttemptsUpToTheLimit(): void
+    {
+        $sut = $this->createSUT(paymentLimit: 2);
+        $request = $this->request();
+
+        $this->assertTrue($sut->checkPayment($request));
+        $this->assertTrue($sut->checkPayment($request));
+    }
+
+    public function testRejectsThePaymentAttemptsOverTheLimit(): void
+    {
+        $sut = $this->createSUT(paymentLimit: 2);
+        $request = $this->request();
+
+        $sut->checkPayment($request);
+        $sut->checkPayment($request);
+
+        $this->assertFalse($sut->checkPayment($request));
+    }
+
     public function testFallsBackToASharedBucketWithoutClientIp(): void
     {
         $sut = $this->createSUT(tokenLimit: 1);
@@ -102,12 +122,13 @@ class PublicFormRateLimiterTest extends TestCase
         return Request::create('/', 'GET', [], [], [], ['REMOTE_ADDR' => $clientIp]);
     }
 
-    private function createSUT(int $tokenLimit = 100, int $invalidTokenLimit = 10, int $placesLimit = 30): PublicFormRateLimiter
+    private function createSUT(int $tokenLimit = 100, int $invalidTokenLimit = 10, int $placesLimit = 30, int $paymentLimit = 5): PublicFormRateLimiter
     {
         return new PublicFormRateLimiter(
             $this->limiterFactory('token', $tokenLimit),
             $this->limiterFactory('invalid_token', $invalidTokenLimit),
             $this->limiterFactory('places', $placesLimit),
+            $this->limiterFactory('payment', $paymentLimit),
         );
     }
 

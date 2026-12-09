@@ -31,9 +31,9 @@
             <twig:List:Action:View path="{{ path('projects_view', {'projectId': element.id}) }}" />
 
             {% if (element.id ~ '') in selectedProjectIds %}
-                <twig:List:Action:Deselect path="{{ path('projects_deselect', {'projectId': element.id}) }}" />
+                <twig:List:Action:Deselect path="{{ path('projects_deselect', {'projectId': element.id, '_token': csrf_token('project-deselect')}) }}" />
             {% else %}
-                <twig:List:Action path="{{ path('projects_select', {'projectId': element.id}) }}" title="{{ 'Adherir a mi cuenta' | trans }}">
+                <twig:List:Action path="{{ path('projects_select', {'projectId': element.id, '_token': csrf_token('project-select')}) }}" title="{{ 'Adherir a mi cuenta' | trans }}">
                     <twig:Icon name="solar:heart-line-duotone" size="lg" />
                 </twig:List:Action>
             {% endif %}

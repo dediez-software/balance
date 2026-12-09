@@ -41,6 +41,36 @@ Feature:
         When the gateway notifies that the payment of the only contribution succeeded
         Then the only contribution should be "paid"
 
+    Scenario: A second payment for the same response while one is in progress reserves no more credit
+        When I click on link "Compensar mi huella"
+        When I click on link "Aportar"
+        When I submit a form with "mode:emissions|name:Ana|email:ana@example.com|country:ESP" and button "Recalcular"
+        When I submit a form with "mode:emissions|name:Ana|email:ana@example.com|country:ESP" and button "Pagar"
+        Then I am redirected to the payment gateway
+        When I go back to the checkout of the latest contribution of attendee survey "token-abc"
+        When I submit a form with "mode:emissions|name:Ana|email:ana@example.com|country:ESP" and button "Recalcular"
+        When I submit a form with "mode:emissions|name:Ana|email:ana@example.com|country:ESP" and button "Pagar"
+        Then I see a text "Ya tienes un pago en curso para este resultado. Termínalo o espera una hora para empezar otro."
+        Then there should be 1 contributions
+
+    Scenario: Too many payment attempts from the same IP are throttled
+        When I click on link "Compensar mi huella"
+        When I click on link "Aportar"
+        When I submit a form with "mode:emissions|name:Ana|email:ana@example.com|country:ESP" and button "Recalcular"
+        When I submit a form with "mode:emissions|name:Ana|email:ana@example.com|country:ESP" and button "Pagar"
+        Then I am redirected to the payment gateway
+        When I go back to the checkout of the latest contribution of attendee survey "token-abc"
+        When I submit a form with "mode:emissions|name:Ana|email:ana@example.com|country:ESP" and button "Recalcular"
+        When I submit a form with "mode:emissions|name:Ana|email:ana@example.com|country:ESP" and button "Pagar"
+        When I submit a form with "mode:emissions|name:Ana|email:ana@example.com|country:ESP" and button "Pagar"
+        When I submit a form with "mode:emissions|name:Ana|email:ana@example.com|country:ESP" and button "Pagar"
+        When I submit a form with "mode:emissions|name:Ana|email:ana@example.com|country:ESP" and button "Pagar"
+        Then the response status should be 200
+        When I submit a form with "mode:emissions|name:Ana|email:ana@example.com|country:ESP" and button "Pagar"
+        Then the response status should be 429
+        Then I see a text "Demasiados intentos. Por favor espere."
+        Then there should be 1 contributions
+
     Scenario: An attendee reviews the details of a project before contributing
         When I click on link "Compensar mi huella"
         When I click on link "Ver detalles"

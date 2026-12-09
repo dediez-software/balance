@@ -51,6 +51,7 @@ class AssignProvidersServiceTest extends TestCase
             new EventCarbonFootprintAuthorizer(),
             $this->providerContributionRepository,
             $registerProviderContribution,
+            $this->providerRepository,
         );
     }
 
@@ -118,6 +119,63 @@ class AssignProvidersServiceTest extends TestCase
         );
 
         $this->assertTrue($eventCarbonFootprint->status()->isProvidersAnswered());
+    }
+
+    public function testAForeignProviderInTheListChangesNothing(): void
+    {
+        $eventCarbonFootprint = $this->registeredEventCarbonFootprint();
+        $assignedProvider = ProviderMother::fromNameAndAccountAndId('Acme', 'account-id', (string) ProviderId::generate());
+        $newProvider = ProviderMother::fromNameAndAccountAndId('Beta', 'account-id', (string) ProviderId::generate());
+        $foreignProvider = ProviderMother::fromNameAndAccountAndId('Foreign', 'other-account-id', (string) ProviderId::generate());
+        $this->providerRepository->add($assignedProvider);
+        $this->providerRepository->add($newProvider);
+        $this->providerRepository->add($foreignProvider);
+
+        ($this->sut)(
+            new AssignProvidersRequest($eventCarbonFootprint->id(), [new AssignedProvider($assignedProvider->id())]),
+            $this->ownerUser(),
+        );
+
+        try {
+            ($this->sut)(
+                new AssignProvidersRequest($eventCarbonFootprint->id(), [
+                    new AssignedProvider($newProvider->id()),
+                    new AssignedProvider($foreignProvider->id()),
+                ]),
+                $this->ownerUser(),
+            );
+            $this->fail('A foreign provider should be rejected');
+        } catch (\InvalidArgumentException $exception) {
+            $this->assertSame('Provider not found', $exception->getMessage());
+        }
+
+        $contributions = $this->providerContributionRepository->findByEventCarbonFootprintId($eventCarbonFootprint->id());
+        $this->assertCount(1, $contributions);
+        $this->assertFalse($contributions[0]->status()->isIgnored());
+    }
+
+    public function testARemovedProviderThatWasAlreadyAssignedDoesNotBlockSaving(): void
+    {
+        $eventCarbonFootprint = $this->registeredEventCarbonFootprint();
+        $provider = ProviderMother::fromNameAndAccountAndId('Acme', 'account-id', (string) ProviderId::generate());
+        $this->providerRepository->add($provider);
+
+        ($this->sut)(
+            new AssignProvidersRequest($eventCarbonFootprint->id(), [new AssignedProvider($provider->id())]),
+            $this->ownerUser(),
+        );
+
+        $provider->remove();
+        $this->providerRepository->add($provider);
+
+        ($this->sut)(
+            new AssignProvidersRequest($eventCarbonFootprint->id(), [new AssignedProvider($provider->id())]),
+            $this->ownerUser(),
+        );
+
+        $contributions = $this->providerContributionRepository->findByEventCarbonFootprintId($eventCarbonFootprint->id());
+        $this->assertCount(1, $contributions);
+        $this->assertFalse($contributions[0]->status()->isIgnored());
     }
 
     public function testUnauthorizedAccess(): void

@@ -9,18 +9,21 @@ use App\CarbonFootprint\Application\EmployeeContribution\Show\GetEmployeeContrib
 use App\CarbonFootprint\Application\EmployeeContribution\Show\GetEmployeeContributionDetailService;
 use App\CarbonFootprint\Domain\Model\EmployeeContribution\EmployeeContributionId;
 use App\CarbonFootprint\Infrastructure\Persistence\InMemory\Repository\InMemoryEmployeeContributionRepository;
+use App\CarbonFootprint\Infrastructure\Persistence\InMemory\Repository\InMemoryEventCarbonFootprintRepository;
 use App\Security\Application\UnauthorizedActionException;
 use App\Security\Domain\Model\Account\AccountId;
 use App\Security\Domain\Model\User\Role;
 use App\Security\Domain\Model\User\User;
 use App\Shared\Domain\Event\DomainEventPublisher;
 use App\Tests\Unit\CarbonFootprint\Domain\Model\EmployeeContribution\EmployeeContributionMother;
+use App\Tests\Unit\CarbonFootprint\Domain\Model\EventCarbonFootprint\EventCarbonFootprintMother;
 use App\Tests\Unit\Security\Domain\Model\User\UserMother;
 use PHPUnit\Framework\TestCase;
 
 class GetEmployeeContributionDetailServiceTest extends TestCase
 {
     private InMemoryEmployeeContributionRepository $employeeContributionRepository;
+    private InMemoryEventCarbonFootprintRepository $eventCarbonFootprintRepository;
     private GetEmployeeContributionDetailService $sut;
 
     protected function setUp(): void
@@ -28,10 +31,12 @@ class GetEmployeeContributionDetailServiceTest extends TestCase
         DomainEventPublisher::instance()->reset();
 
         $this->employeeContributionRepository = new InMemoryEmployeeContributionRepository();
+        $this->eventCarbonFootprintRepository = new InMemoryEventCarbonFootprintRepository();
 
         $this->sut = new GetEmployeeContributionDetailService(
             $this->employeeContributionRepository,
             new EmployeeContributionAuthorizer(),
+            $this->eventCarbonFootprintRepository,
         );
     }
 
@@ -43,6 +48,18 @@ class GetEmployeeContributionDetailServiceTest extends TestCase
         $response = ($this->sut)(new GetEmployeeContributionDetailRequest($contribution->id()), $this->ownerUser());
 
         $this->assertTrue($response->employeeContribution->id()->equals($contribution->id()));
+    }
+
+    public function testTheResponseCarriesTheEventOfTheFootprint(): void
+    {
+        $eventCarbonFootprint = EventCarbonFootprintMother::fromEventIdAndAccount('event-id', 'account-id');
+        $this->eventCarbonFootprintRepository->add($eventCarbonFootprint);
+        $contribution = EmployeeContributionMother::fromEventCarbonFootprintIdAndAccount((string) $eventCarbonFootprint->id(), 'account-id');
+        $this->employeeContributionRepository->add($contribution);
+
+        $response = ($this->sut)(new GetEmployeeContributionDetailRequest($contribution->id()), $this->ownerUser());
+
+        $this->assertSame('event-id', (string) $response->eventId);
     }
 
     public function testMissingContributionThrows(): void

@@ -61,7 +61,7 @@ class GetProviderContributionDetailService implements CommandHandler
             $sectionsByPhase[$phase->value] = $this->sectionsBuilder->build($eventCarbonFootprint, $phase, $providerId);
         }
 
-        return new GetProviderContributionDetailResponse($providerContribution, $sectionsByPhase);
+        return new GetProviderContributionDetailResponse($providerContribution, $sectionsByPhase, $eventCarbonFootprint->eventId());
     }
 
     public function isHandled(Command $command): bool

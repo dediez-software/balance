@@ -12,14 +12,15 @@ use App\Balance\Infrastructure\UI\Web\Project\GetProjectFromIdTrait;
 use App\Security\Application\UnauthorizedActionException;
 use App\Security\Infrastructure\Symfony\Security\LoggedAccount;
 use App\Security\Infrastructure\Symfony\Security\LoggedUser;
+use App\Shared\Infrastructure\UI\Web\CsrfProtected;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Translation\TranslatableMessage;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 #[Route('/projects/{projectId}/deselect', name: 'projects_deselect')]
+#[CsrfProtected('project-deselect')]
 class DeselectController extends AbstractController
 {
     use GetProjectFromIdTrait;
@@ -31,7 +32,6 @@ class DeselectController extends AbstractController
         LoggedUser $loggedUser,
         LoggedAccount $loggedAccount,
         TranslatorInterface $translator,
-        Request $request,
     ): Response {
         $project = $this->getProjectFromId($projectId, $projectRepository);
 
@@ -51,12 +51,6 @@ class DeselectController extends AbstractController
             $this->addFlash('danger', new TranslatableMessage('No se puede retirar el proyecto {project}: la cuenta tiene toneladas disponibles', ['{project}' => $project->name()]));
         } catch (\Exception) {
             $this->addFlash('danger', new TranslatableMessage('No se ha podido retirar el proyecto {project}', ['{project}' => $project->name()]));
-        }
-
-        $referer = $request->headers->get('referer');
-
-        if (null !== $referer) {
-            return $this->redirect($referer);
         }
 
         return $this->redirectToRoute('projects_view', ['projectId' => $project->id()]);

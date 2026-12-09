@@ -3339,6 +3339,39 @@ final readonly class CarbonFootprintContext implements Context
         $this->client->submit($form);
     }
 
+    #[When('I submit the providers step form with button :button and forced provider ids :ids')]
+    public function iSubmitTheProvidersStepFormWithForcedProviderIds(string $button, string $ids): void
+    {
+        $form = $this->client->getCrawler()->selectButton($button)->form();
+        $values = $form->getPhpValues();
+        $values['providers']['providerIds'] = explode(',', $ids);
+
+        $this->client->requestWithFiles($form->getMethod(), $form->getUri(), $values);
+    }
+
+    #[When('I submit the employees step form with button :button, forced employee ids :ids and total :total')]
+    public function iSubmitTheEmployeesStepFormWithForcedEmployeeIds(string $button, string $ids, string $total): void
+    {
+        $form = $this->client->getCrawler()->selectButton($button)->form();
+        $values = $form->getPhpValues();
+        $values['employees']['employeeIds'] = explode(',', $ids);
+        $values['totalEmployees'] = $total;
+
+        $this->client->requestWithFiles($form->getMethod(), $form->getUri(), $values);
+    }
+
+    #[Then('event carbon footprint :id should have :count provider contributions')]
+    public function eventCarbonFootprintShouldHaveProviderContributions(string $id, int $count): void
+    {
+        Assert::assertCount($count, $this->getProviderContributionRepository()->findByEventCarbonFootprintId(new EventCarbonFootprintId($id)));
+    }
+
+    #[Then('event carbon footprint :id should have :count employee contributions')]
+    public function eventCarbonFootprintShouldHaveEmployeeContributions(string $id, int $count): void
+    {
+        Assert::assertCount($count, $this->getEmployeeContributionRepository()->findByEventCarbonFootprintId(new EventCarbonFootprintId($id)));
+    }
+
     #[Then('organizational employee contribution :id should have status :status')]
     public function organizationalEmployeeContributionShouldHaveStatus(string $id, string $status): void
     {

@@ -33,4 +33,29 @@ class CsvRemittanceGeneratorTest extends TestCase
         $this->assertStringContainsString('referencia;fecha_ejecucion', $rows[0]);
         $this->assertStringContainsString('2026/0001;2026-08-14;"Hotel X SL";ES9121000418450200051332;CAIXESBBXXX;280.00;EUR', $rows[1]);
     }
+
+    public function testAFormulaInTheCreditorNameIsWrittenAsText(): void
+    {
+        $csv = (new CsvRemittanceGenerator())->generate(
+            [
+                new PayoutRemittanceLine(
+                    endToEndId: '2026/0002',
+                    amount: 100.0,
+                    currency: 'EUR',
+                    creditorName: '=HYPERLINK("http://x")',
+                    iban: 'ES9121000418450200051332',
+                    bic: 'CAIXESBBXXX',
+                    concept: 'Liquidacion 2026/0002',
+                ),
+            ],
+            new \DateTimeImmutable('2026-08-14'),
+        );
+
+        $rows = array_values(array_filter(explode("\n", trim($csv))));
+        $fields = str_getcsv($rows[1], ';', '"', '\\');
+
+        $this->assertSame('\'=HYPERLINK("http://x")', $fields[2]);
+        $this->assertSame('2026/0002', $fields[0]);
+        $this->assertSame('Liquidacion 2026/0002', $fields[7]);
+    }
 }

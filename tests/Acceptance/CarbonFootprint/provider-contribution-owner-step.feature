@@ -49,3 +49,18 @@ Feature:
         When I am logged as "owner@dediez.software"
         When I go to "/es/events/333/carbon-footprint/step/providers"
         Then the response status should be 403
+
+    Scenario: As an owner, I can't assign a provider of another account
+        Given account "MyCompany" with id "666" exists
+        Given account "OtherCompany" with id "777" exists
+        Given user "owner@dediez.software" with role "ROLE_OWNER" of account "666" exists
+        Given event "Evento A" with id "333" of account "666" exists
+        Given event carbon footprint with id "999" for event "333" of account "666" with breakdown answered exists
+        Given provider "Proveedor A" with id "444" of account "666" exists
+        Given provider "Proveedor Ajeno" with id "555" of account "777" exists
+        When I am logged as "owner@dediez.software"
+        When I go to "/es/events/333/carbon-footprint/step/providers"
+        When I submit the providers step form with button "Siguiente" and forced provider ids "444,555"
+        Then I am redirected to route "events_carbon_footprint_providers"
+        Then I see a text "No se han podido asignar los proveedores: Proveedor no encontrado"
+        Then event carbon footprint "999" should have 0 provider contributions

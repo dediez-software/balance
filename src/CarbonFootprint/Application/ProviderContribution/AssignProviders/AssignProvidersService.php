@@ -10,7 +10,9 @@ use App\CarbonFootprint\Application\ProviderContribution\Register\RegisterProvid
 use App\CarbonFootprint\Domain\Model\EventCarbonFootprint\EventCarbonFootprintRepository;
 use App\CarbonFootprint\Domain\Model\ProviderContribution\ProviderContributionRepository;
 use App\EventOperations\Domain\Model\Provider\ProviderId;
+use App\EventOperations\Domain\Model\Provider\ProviderRepository;
 use App\Security\Application\Action as SecurityAction;
+use App\Security\Domain\Model\Account\AccountId;
 use App\Security\Domain\Model\User\User;
 use App\Shared\Application\CommandBus\Command;
 use App\Shared\Application\CommandBus\CommandHandler;
@@ -27,6 +29,7 @@ class AssignProvidersService implements CommandHandler
         private EventCarbonFootprintAuthorizer $authorizer,
         private ProviderContributionRepository $providerContributionRepository,
         private RegisterProviderContributionService $registerProviderContributionService,
+        private ProviderRepository $providerRepository,
     ) {}
 
     public function __invoke(AssignProvidersRequest $request, User $user): AssignProvidersResponse
@@ -40,6 +43,24 @@ class AssignProvidersService implements CommandHandler
         $this->authorizer->denyUnlessCanDoThat($eventCarbonFootprint, SecurityAction::Edit, $user);
 
         $existingContributions = $this->providerContributionRepository->findByEventCarbonFootprintId($request->eventCarbonFootprintId);
+
+        $accountId = $eventCarbonFootprint->accountId();
+
+        if (null === $accountId) {
+            throw new \InvalidArgumentException('EventCarbonFootprint has no accountId');
+        }
+
+        foreach ($request->providers as $assignedProvider) {
+            foreach ($existingContributions as $existingContribution) {
+                $subjectProviderId = $existingContribution->providerId();
+
+                if ($subjectProviderId instanceof ProviderId && $subjectProviderId->equals($assignedProvider->providerId)) {
+                    continue 2;
+                }
+            }
+
+            $this->ensureAssignable($assignedProvider->providerId, $accountId);
+        }
 
         $requestedProviderIds = array_map(
             static fn(AssignedProvider $assignedProvider) => (string) $assignedProvider->providerId,
@@ -96,6 +117,15 @@ class AssignProvidersService implements CommandHandler
         $this->eventCarbonFootprintRepository->add($eventCarbonFootprint);
 
         return new AssignProvidersResponse();
+    }
+
+    private function ensureAssignable(ProviderId $providerId, AccountId $accountId): void
+    {
+        $provider = $this->providerRepository->find($providerId);
+
+        if (null === $provider || $provider->isRemoved() || null === $provider->accountId() || !$accountId->equals($provider->accountId())) {
+            throw new \InvalidArgumentException('Provider not found');
+        }
     }
 
     public function isHandled(Command $command): bool

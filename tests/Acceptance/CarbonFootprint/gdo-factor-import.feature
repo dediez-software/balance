@@ -57,7 +57,7 @@ Feature:
         Given user "admin@dediez.software" with role "ROLE_ADMIN" exists
         Given an importation with id "123" of type "gdo_factors" from account "mycompany" exists
         When I am logged as "admin@dediez.software"
-        When I go to "/es/gdo_factors/import/123/finish"
+        When I go to "/es/gdo_factors/import/123/finish" with csrf token "import-finish"
         Then the response status should be 200
 
     Scenario: As an admin I can view an executed gdo factors importation

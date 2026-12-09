@@ -63,6 +63,52 @@ class RegisterProviderContributionServiceTest extends TestCase
         $this->assertTrue($providerId->equals($provider->id()));
     }
 
+    public function testRejectsAProviderOfAnotherAccount(): void
+    {
+        $eventCarbonFootprint = $this->registeredEventCarbonFootprint();
+        $provider = ProviderMother::fromNameAndAccountAndId('Foreign Catering', 'other-account-id', (string) ProviderId::generate());
+        $this->providerRepository->add($provider);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Provider not found');
+
+        ($this->sut)(
+            new RegisterProviderContributionRequest($eventCarbonFootprint->id(), $provider->id()),
+            $this->ownerUser(),
+        );
+    }
+
+    public function testRejectsARemovedProvider(): void
+    {
+        $eventCarbonFootprint = $this->registeredEventCarbonFootprint();
+        $provider = ProviderMother::fromNameAndAccountAndId('Removed Catering', 'account-id', (string) ProviderId::generate());
+        $provider->remove();
+        $this->providerRepository->add($provider);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Provider not found');
+
+        ($this->sut)(
+            new RegisterProviderContributionRequest($eventCarbonFootprint->id(), $provider->id()),
+            $this->ownerUser(),
+        );
+    }
+
+    public function testRejectsAProviderWithoutAccount(): void
+    {
+        $eventCarbonFootprint = $this->registeredEventCarbonFootprint();
+        $provider = ProviderMother::fromName('Orphan Catering');
+        $this->providerRepository->add($provider);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Provider not found');
+
+        ($this->sut)(
+            new RegisterProviderContributionRequest($eventCarbonFootprint->id(), $provider->id()),
+            $this->ownerUser(),
+        );
+    }
+
     private function registeredEventCarbonFootprint(): EventCarbonFootprint
     {
         $eventCarbonFootprint = EventCarbonFootprintMother::fromEventIdAndAccount('event-id', 'account-id');

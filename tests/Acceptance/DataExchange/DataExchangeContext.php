@@ -14,6 +14,7 @@ use App\DataExchange\Domain\Model\Importation\ImportationColumnConfiguration;
 use App\DataExchange\Domain\Model\Importation\ImportationFile;
 use App\DataExchange\Domain\Model\Importation\ImportationId;
 use App\DataExchange\Domain\Model\Importation\ImportationRepository;
+use App\DataExchange\Domain\Model\Importation\ImportationTypeFactory;
 use App\Security\Domain\Model\Account\AccountId;
 use App\Tests\Acceptance\Shared\AcceptanceClient;
 use App\Tests\Unit\DataExchange\Domain\Model\Importation\ImportationMother;
@@ -36,6 +37,11 @@ final readonly class DataExchangeContext implements Context
     public function getImportationRepository(): ImportationRepository
     {
         return $this->client->getContainer()->get(ImportationRepository::class);
+    }
+
+    private function getImportationTypeFactory(): ImportationTypeFactory
+    {
+        return $this->client->getContainer()->get(ImportationTypeFactory::class);
     }
 
     public function getExportationRepository(): ExportationRepository
@@ -117,6 +123,55 @@ final readonly class DataExchangeContext implements Context
         }
 
         $repository->add($importation);
+    }
+
+    #[Given('a fully paired importation with id :importationId of type :type from account :accountId exists')]
+    public function aFullyPairedImportationWithIdOfTypeFromAccountExists(string $importationId, string $type, string $accountId): void
+    {
+        $importationType = $this->getImportationTypeFactory()->createFromCode($type);
+        assert(null !== $importationType);
+
+        $fields = array_map(static fn(int|string $field): string => (string) $field, array_keys($importationType->assignValueDefinitions()));
+        $base = (string) tempnam(sys_get_temp_dir(), 'import_acceptance_');
+        @unlink($base);
+        $temporaryPath = $base . '.csv';
+        file_put_contents($temporaryPath, implode(',', $fields) . "\n" . implode(',', array_fill(0, count($fields), 'val')) . "\n");
+
+        try {
+            $importation = ImportationMother::fromIdAndAccountAndFile(
+                id: $importationId,
+                accountId: $accountId,
+                file: new ImportationFile(path: $temporaryPath),
+                type: $type,
+            );
+
+            $repository = $this->getImportationRepository();
+            $repository->remove($importation);
+            $repository->add($importation);
+
+            $importation = $repository->find(new ImportationId($importationId));
+            assert(null !== $importation);
+
+            $fieldsByColumn = array_combine(array_map(mb_strtolower(...), $fields), $fields);
+
+            foreach ($importation->configurations() as $configuration) {
+                $configuration->field = $fieldsByColumn[mb_strtolower($configuration->name)] ?? $configuration->field;
+            }
+
+            $repository->add($importation);
+        } finally {
+            @unlink($temporaryPath);
+        }
+    }
+
+    #[Then('importation :importationId should not be executed')]
+    public function importationShouldNotBeExecuted(string $importationId): void
+    {
+        $importation = $this->getImportationRepository()->find(new ImportationId($importationId));
+        assert(null !== $importation);
+
+        Assert::assertFalse($importation->isExecuted());
+        Assert::assertFalse($importation->isInProgress());
     }
 
     #[Given('an executed importation with id :importationId from account :accountId exists')]

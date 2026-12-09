@@ -39,7 +39,7 @@
             {% if element.isDefault %}
                 <twig:Icon name="solar:star-bold" size="lg" />
             {% elseif element | is_authorized('edit') %}
-                <a href="{{ path('admin_emission_factor_groups_set_default', {'emissionFactorGroupId': element.id}) }}"
+                <a href="{{ path('admin_emission_factor_groups_set_default', {'emissionFactorGroupId': element.id, '_token': csrf_token('emission-factor-group-default')}) }}"
                     title="{{ 'Marcar como por defecto' | trans }}"
                     data-bs-toggle="tooltip"
                 >

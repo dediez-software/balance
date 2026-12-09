@@ -76,6 +76,10 @@ framework:
             policy: sliding_window
             limit: 3
             interval: '1 hour'
+        public_contribution_checkout:
+            policy: sliding_window
+            limit: 5
+            interval: '1 hour'
 
 when@test:
     framework:
@@ -158,6 +162,11 @@ when@test:
             password_recovery_username:
                 policy: sliding_window
                 limit: 3
+                interval: '1 hour'
+                cache_pool: rate_limiter_test.cache
+            public_contribution_checkout:
+                policy: sliding_window
+                limit: 5
                 interval: '1 hour'
                 cache_pool: rate_limiter_test.cache
 

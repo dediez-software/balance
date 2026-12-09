@@ -6,7 +6,7 @@
     {% if accountProject %}
         <twig:TopAction
             class="text-danger"
-            path="{{ path('projects_deselect', {'projectId': project.id}) }}"
+            path="{{ path('projects_deselect', {'projectId': project.id, '_token': csrf_token('project-deselect')}) }}"
             data-controller="confirm"
             data-confirm-text-param="{{ '¿Está seguro de que desea retirar este proyecto de su cuenta?' | trans }}"
             data-action="confirm#link:prevent"
@@ -15,7 +15,7 @@
             {{ 'Retirar de mi cuenta' | trans }}
         </twig:TopAction>
     {% else %}
-        <twig:TopAction path="{{ path('projects_select', {'projectId': project.id}) }}">
+        <twig:TopAction path="{{ path('projects_select', {'projectId': project.id, '_token': csrf_token('project-select')}) }}">
             <twig:Icon name="solar:heart-line-duotone" size="lg" class="me-2" />
             {{ 'Adherir a mi cuenta' | trans }}
         </twig:TopAction>
@@ -109,7 +109,7 @@
                     <td>{{ element.requestedAt | date('d/m/Y') }}</td>
                     <td>
                         {% if element.status.value == 'pending' %}
-                            <a href="{{ path('credit_purchases_cancel', {'creditPurchaseId': element.id}) }}"
+                            <a href="{{ path('credit_purchases_cancel', {'creditPurchaseId': element.id, '_token': csrf_token('credit-purchase-cancel')}) }}"
                                class="btn btn-sm btn-outline-danger"
                                data-controller="confirm"
                                data-confirm-text-param="{{ '¿Está seguro de que desea cancelar esta solicitud?' | trans }}"

@@ -62,6 +62,19 @@ class GetProviderContributionDetailServiceTest extends TestCase
         );
     }
 
+    public function testTheResponseCarriesTheEventOfTheFootprint(): void
+    {
+        $eventCarbonFootprint = EventCarbonFootprintMother::fromEventIdAndAccount('event-id', 'account-id');
+        $this->eventCarbonFootprintRepository->add($eventCarbonFootprint);
+
+        $contribution = ProviderContributionMother::fromEventCarbonFootprintIdAndAccount((string) $eventCarbonFootprint->id(), 'account-id');
+        $this->providerContributionRepository->add($contribution);
+
+        $response = ($this->sut)(new GetProviderContributionDetailRequest($contribution->id()), $this->ownerUser());
+
+        $this->assertSame('event-id', (string) $response->eventId);
+    }
+
     public function testReturnsSectionsForTheThreePhasesTheProviderCanAnswer(): void
     {
         $eventCarbonFootprint = EventCarbonFootprintMother::fromEventIdAndAccount('event-id', 'account-id');

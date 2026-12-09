@@ -133,7 +133,7 @@ Feature:
     Scenario: As an owner I can cancel a pending request
         Given credit purchase "2222" for account "666" and project "1111" requesting "10" tonnes exists
         When I am logged as "owner@dediez.software"
-        When I go to "/es/credits/purchases/2222/cancel"
+        When I go to "/es/credits/purchases/2222/cancel" with csrf token "credit-purchase-cancel"
         When I follow redirect
         Then the response status should be 200
         Then I see a text "Solicitud de créditos cancelada"

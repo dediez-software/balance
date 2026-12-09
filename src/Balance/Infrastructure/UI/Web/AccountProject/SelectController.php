@@ -11,14 +11,15 @@ use App\Balance\Infrastructure\UI\Web\Project\GetProjectFromIdTrait;
 use App\Security\Application\UnauthorizedActionException;
 use App\Security\Infrastructure\Symfony\Security\LoggedAccount;
 use App\Security\Infrastructure\Symfony\Security\LoggedUser;
+use App\Shared\Infrastructure\UI\Web\CsrfProtected;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Translation\TranslatableMessage;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 #[Route('/projects/{projectId}/select', name: 'projects_select')]
+#[CsrfProtected('project-select')]
 class SelectController extends AbstractController
 {
     use GetProjectFromIdTrait;
@@ -30,7 +31,6 @@ class SelectController extends AbstractController
         LoggedUser $loggedUser,
         LoggedAccount $loggedAccount,
         TranslatorInterface $translator,
-        Request $request,
     ): Response {
         $project = $this->getProjectFromId($projectId, $projectRepository);
 
@@ -48,12 +48,6 @@ class SelectController extends AbstractController
             throw $this->createAccessDeniedException($e->getMessage());
         } catch (\Exception) {
             $this->addFlash('danger', new TranslatableMessage('No se ha podido adherir el proyecto {project}', ['{project}' => $project->name()]));
-        }
-
-        $referer = $request->headers->get('referer');
-
-        if (null !== $referer) {
-            return $this->redirect($referer);
         }
 
         return $this->redirectToRoute('projects_view', ['projectId' => $project->id()]);

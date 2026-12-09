@@ -15,6 +15,7 @@ use App\EventOperations\Domain\Model\Event\EventRepository;
 use App\Security\Application\UnauthorizedActionException;
 use App\Security\Infrastructure\Symfony\Security\LoggedAccount;
 use App\Security\Infrastructure\Symfony\Security\LoggedUser;
+use App\Shared\Infrastructure\UI\Web\CsrfProtected;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -22,6 +23,7 @@ use Symfony\Component\Translation\TranslatableMessage;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 #[Route('/events/{eventId}/carbon-footprint/register', name: 'events_carbon_footprint_register')]
+#[CsrfProtected('event-carbon-footprint-register')]
 class RegisterController extends AbstractController
 {
     public function __invoke(

@@ -9,7 +9,6 @@ use App\CarbonFootprint\Application\ProviderContribution\Show\GetProviderContrib
 use App\CarbonFootprint\Domain\Model\EventCarbonFootprint\Phase;
 use App\CarbonFootprint\Domain\Model\ProviderContribution\ProviderContributionId;
 use App\CarbonFootprint\Infrastructure\UI\Web\ProviderContribution\View\ProviderContributionPhaseStepView;
-use App\EventOperations\Domain\Model\Event\EventId;
 use App\EventOperations\Domain\Model\Event\EventRepository;
 use App\Security\Application\UnauthorizedActionException;
 use App\Security\Infrastructure\Symfony\Security\LoggedUser;
@@ -39,6 +38,10 @@ class ShowController extends AbstractController
             throw $this->createNotFoundException('Contribución de proveedor no encontrada');
         }
 
+        if (null === $response->eventId || (string) $response->eventId !== $eventId) {
+            throw $this->createNotFoundException('Contribución de proveedor no encontrada');
+        }
+
         $viewByPhase = [];
         foreach ([Phase::Assembly, Phase::Celebration, Phase::Breakdown] as $phase) {
             $viewByPhase[$phase->value] = $stepView->build($response->sectionsByPhase[$phase->value] ?? []);
@@ -46,7 +49,7 @@ class ShowController extends AbstractController
 
         return $this->render('@carbon_footprint/event_carbon_footprints/provider_contribution/show.html.twig', [
             'eventId' => $eventId,
-            'event' => $eventRepository->find(new EventId($eventId)),
+            'event' => $eventRepository->find($response->eventId),
             'providerContribution' => $response->providerContribution,
             'viewByPhase' => $viewByPhase,
         ]);

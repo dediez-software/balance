@@ -421,6 +421,31 @@ class ContestEntry implements \Stringable
         return (string) $this->id;
     }
 
+    public static function canonicalEmail(string $email): string
+    {
+        $normalized = self::normalizedEmail($email);
+        $separator = strrpos($normalized, '@');
+
+        if (false === $separator) {
+            return $normalized;
+        }
+
+        $local = substr($normalized, 0, $separator);
+        $domain = substr($normalized, $separator + 1);
+        $plus = strpos($local, '+');
+
+        if (false !== $plus && $plus > 0) {
+            $local = substr($local, 0, $plus);
+        }
+
+        if (in_array($domain, ['gmail.com', 'googlemail.com'], true)) {
+            $local = str_replace('.', '', $local);
+            $domain = 'gmail.com';
+        }
+
+        return $local . '@' . $domain;
+    }
+
     private static function normalizedEmail(string $email): string
     {
         return mb_strtolower((string) preg_replace('/\s+/', '', $email));

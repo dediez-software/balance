@@ -9,6 +9,7 @@ use App\Balance\Application\ProjectContribution\Expire\ExpireProjectContribution
 use App\Balance\Application\ProjectContribution\Quote\QuoteContributionRequest;
 use App\Balance\Application\ProjectContribution\Quote\QuoteContributionResponse;
 use App\Balance\Application\ProjectContribution\Quote\QuoteContributionService;
+use App\Balance\Domain\Model\ProjectContribution\ContributionAlreadyInProgressException;
 use App\Balance\Domain\Model\ProjectContribution\ContributionAmountTooLowException;
 use App\Balance\Domain\Model\ProjectContribution\ContributionCalculator;
 use App\Balance\Domain\Model\ProjectContribution\InsufficientProjectCreditException;
@@ -42,7 +43,7 @@ final class RegisterProjectContributionService
     {
         $now = $request->now ?? new \DateTimeImmutable('NOW');
         $id = $request->projectContributionId;
-        $expiresAt = $now->modify(sprintf('+%d hours', $this->reservationHours));
+        $expiresAt = $now->modify(sprintf('+%d hours', $request->reservationHours ?? $this->reservationHours));
 
         $creditAccountId = $this->quote($request, $now)->creditAccountId ?? $request->accountId;
 
@@ -104,6 +105,10 @@ final class RegisterProjectContributionService
         \DateTimeImmutable $expiresAt,
     ): array {
         $quote = $this->quote($request, $now);
+
+        if ($request->onePendingPerOrigin && null !== $request->originId && $this->projectContributionRepository->hasLivePendingForOrigin($request->origin, $request->originId, $now)) {
+            throw new ContributionAlreadyInProgressException();
+        }
 
         $amounts = $quote->amounts;
 

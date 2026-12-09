@@ -11,6 +11,7 @@ services:
             App\CarbonFootprint\Infrastructure\UI\Web\Public\PublicFormRateLimiter $propertyTripRateLimiter: '@carbon_footprint.property_trip_rate_limiter'
             Symfony\Component\RateLimiter\RateLimiterFactory $certificateResendLimiter: '@limiter.certificate_resend'
             string $consentPolicyVersion: '%app.consent_policy_version%'
+            int $publicReservationHours: '%app.contribution.public_reservation_hours%'
 
     App\CarbonFootprint\:
         resource: '../../../'
@@ -24,6 +25,7 @@ services:
             $tokenLimiter: '@limiter.attendee_survey_token'
             $invalidTokenLimiter: '@limiter.attendee_survey_invalid_token'
             $placesLimiter: '@limiter.attendee_survey_places'
+            $paymentLimiter: '@limiter.public_contribution_checkout'
 
     carbon_footprint.property_trip_rate_limiter:
         class: App\CarbonFootprint\Infrastructure\UI\Web\Public\PublicFormRateLimiter
@@ -31,6 +33,7 @@ services:
             $tokenLimiter: '@limiter.property_trip_token'
             $invalidTokenLimiter: '@limiter.property_trip_invalid_token'
             $placesLimiter: '@limiter.property_trip_places'
+            $paymentLimiter: '@limiter.public_contribution_checkout'
 
     App\CarbonFootprint\Application\CarbonFootprintReport\Register\RegisterCarbonFootprintReportService:
         arguments:

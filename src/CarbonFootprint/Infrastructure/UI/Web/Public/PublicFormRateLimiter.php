@@ -14,6 +14,7 @@ final class PublicFormRateLimiter
         private readonly RateLimiterFactory $tokenLimiter,
         private readonly RateLimiterFactory $invalidTokenLimiter,
         private readonly RateLimiterFactory $placesLimiter,
+        private readonly RateLimiterFactory $paymentLimiter,
     ) {}
 
     public function check(Request $request): ?Response
@@ -39,6 +40,11 @@ final class PublicFormRateLimiter
     public function checkPlaces(Request $request): bool
     {
         return $this->placesLimiter->create($this->clientIp($request))->consume(1)->isAccepted();
+    }
+
+    public function checkPayment(Request $request): bool
+    {
+        return $this->paymentLimiter->create($this->clientIp($request))->consume(1)->isAccepted();
     }
 
     private function clientIp(Request $request): string

@@ -10,6 +10,7 @@ use App\Balance\Domain\Model\ProjectContribution\ProjectContribution;
 use App\Balance\Domain\Model\ProjectContribution\ProjectContributionCreditAllocation;
 use App\Balance\Domain\Model\ProjectContribution\ProjectContributionFilter;
 use App\Balance\Domain\Model\ProjectContribution\ProjectContributionId;
+use App\Balance\Domain\Model\ProjectContribution\ProjectContributionOrigin;
 use App\Balance\Domain\Model\ProjectContribution\ProjectContributionRepository;
 use App\Balance\Domain\Model\ProjectContribution\ProjectContributionScope;
 use App\Balance\Domain\Model\ProjectContribution\ProjectContributionStatus;
@@ -142,6 +143,25 @@ class InMemoryProjectContributionRepository implements ProjectContributionReposi
         $clonedFilter->page = 0;
 
         return count($this->findByFilter($clonedFilter));
+    }
+
+    public function hasLivePendingForOrigin(ProjectContributionOrigin $origin, string $originId, \DateTimeImmutable $now): bool
+    {
+        foreach ($this->projectContributions as $projectContribution) {
+            $expiresAt = $projectContribution->expiresAt();
+
+            if (
+                $origin === $projectContribution->origin()
+                && $originId === $projectContribution->originId()
+                && ProjectContributionStatus::Pending === $projectContribution->status()
+                && null !== $expiresAt
+                && $expiresAt > $now
+            ) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function committedTonnes(AccountId $creditAccountId, ProjectId $projectId, \DateTimeImmutable $now): float

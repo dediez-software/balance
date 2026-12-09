@@ -250,6 +250,28 @@ class DoctrineProjectContributionRepository implements ProjectContributionReposi
         ;
     }
 
+    public function hasLivePendingForOrigin(ProjectContributionOrigin $origin, string $originId, \DateTimeImmutable $now): bool
+    {
+        $qb = $this->manager->createQueryBuilder();
+
+        $count = $qb
+            ->select('COUNT(pc.id)')
+            ->from(ProjectContribution::class, 'pc')
+            ->andWhere($qb->expr()->eq('pc.origin', ':origin'))
+            ->andWhere($qb->expr()->eq('pc.originId', ':originId'))
+            ->andWhere($qb->expr()->eq('pc.status', ':pending'))
+            ->andWhere($qb->expr()->gt('pc.expiresAt', ':now'))
+            ->setParameter('origin', $origin->value)
+            ->setParameter('originId', $originId)
+            ->setParameter('pending', ProjectContributionStatus::Pending->value)
+            ->setParameter('now', $now)
+            ->getQuery()
+            ->getSingleScalarResult()
+        ;
+
+        return (int) $count > 0;
+    }
+
     public function committedTonnes(AccountId $creditAccountId, ProjectId $projectId, \DateTimeImmutable $now): float
     {
         return $this->committedTonnesByAccount($creditAccountId, $now)[(string) $projectId] ?? 0.0;

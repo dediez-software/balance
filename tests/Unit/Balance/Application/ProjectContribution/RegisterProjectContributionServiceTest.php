@@ -12,6 +12,7 @@ use App\Balance\Domain\Model\CreditPurchase\CreditPurchasePaymentType;
 use App\Balance\Domain\Model\Project\Project;
 use App\Balance\Domain\Model\Project\ProjectId;
 use App\Balance\Domain\Model\Project\ProjectType;
+use App\Balance\Domain\Model\ProjectContribution\ContributionAlreadyInProgressException;
 use App\Balance\Domain\Model\ProjectContribution\ContributionAmountTooLowException;
 use App\Balance\Domain\Model\ProjectContribution\ContributionCalculator;
 use App\Balance\Domain\Model\ProjectContribution\InsufficientProjectCreditException;
@@ -125,6 +126,56 @@ class RegisterProjectContributionServiceTest extends TestCase
         $this->assertCount(1, $deferred);
         $this->assertInstanceOf(ExpireProjectContributionRequest::class, $deferred[0]->command());
         $this->assertEquals($now->modify('+12 hours'), $deferred[0]->executeAt());
+    }
+
+    public function testTheReservationHoursOfTheRequestOverrideTheDefault(): void
+    {
+        $now = new \DateTimeImmutable('2026-08-06 12:00:00');
+
+        $response = $this->createSUT()($this->request(now: $now, reservationHours: 1));
+
+        $contribution = $this->contributions->find($response->projectContributionId);
+
+        $this->assertNotNull($contribution);
+        $this->assertEquals($now->modify('+1 hours'), $contribution->expiresAt());
+        $this->assertEquals($now->modify('+1 hours'), $this->deferredCommands->commands()[0]->executeAt());
+    }
+
+    public function testASecondLiveReservationForTheSameOriginIsRejectedWhenRequested(): void
+    {
+        $sut = $this->createSUT();
+
+        $sut($this->request(onePendingPerOrigin: true));
+
+        try {
+            $sut($this->request(onePendingPerOrigin: true));
+            $this->fail('A second live reservation for the same origin should be rejected');
+        } catch (ContributionAlreadyInProgressException) {
+        }
+
+        $this->assertCount(1, $this->contributions->findByFilter(new ProjectContributionFilter(limit: 0)));
+        $this->assertCount(1, $this->gateway->checkouts());
+    }
+
+    public function testAnExpiredReservationOfTheSameOriginDoesNotBlock(): void
+    {
+        $this->contributions->add(
+            ProjectContributionMother::pending($this->accountId, $this->projectId, expiresAt: new \DateTimeImmutable('-1 hour'), originId: 'trip-1'),
+        );
+
+        $response = $this->createSUT()($this->request(onePendingPerOrigin: true));
+
+        $this->assertNotNull($this->contributions->find($response->projectContributionId));
+    }
+
+    public function testWithoutTheFlagSeveralReservationsOfTheSameOriginAreAllowed(): void
+    {
+        $sut = $this->createSUT();
+
+        $sut($this->request());
+        $sut($this->request());
+
+        $this->assertCount(2, $this->contributions->findByFilter(new ProjectContributionFilter(limit: 0)));
     }
 
     public function testThePaymentCarriesTheContributionAsItsSubject(): void
@@ -365,6 +416,8 @@ class RegisterProjectContributionServiceTest extends TestCase
         ?\DateTimeImmutable $now = null,
         ?Locale $locale = null,
         bool $allowSharedCredit = false,
+        ?int $reservationHours = null,
+        bool $onePendingPerOrigin = false,
     ): RegisterProjectContributionRequest {
         return new RegisterProjectContributionRequest(
             projectContributionId: ProjectContributionId::generate(),
@@ -381,6 +434,8 @@ class RegisterProjectContributionServiceTest extends TestCase
             locale: $locale,
             now: $now,
             allowSharedCredit: $allowSharedCredit,
+            reservationHours: $reservationHours,
+            onePendingPerOrigin: $onePendingPerOrigin,
         );
     }
 

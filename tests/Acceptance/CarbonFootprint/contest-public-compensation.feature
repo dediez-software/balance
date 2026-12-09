@@ -83,13 +83,14 @@ Feature:
         When I go to "/es/carbon-footprint/contests/C1/entries"
         Then I see a text "Todavía no hay nadie apuntado a este concurso."
 
-    Scenario: After cancelling the visitor can retry and is entered only once
+    Scenario: After an expired payment the visitor can retry and is entered only once
         When I click on link "Compensar mi huella"
         When I click on link "Aportar"
         When I submit a form with "mode:emissions|name:Ana|email:ana@example.com|country:ESP" and button "Recalcular"
         When I tick the checkbox "contribution[contest]"
         When I submit a form with "mode:emissions|name:Ana|email:ana@example.com|country:ESP" and button "Pagar"
         Then I am redirected to the payment gateway
+        When the gateway notifies that the payment of the latest contribution expired
         When I go back to the checkout of the latest contribution of attendee survey "token-abc"
         When I submit a form with "mode:emissions|name:Ana López|email:ana.lopez@example.com|country:ESP" and button "Recalcular"
         Then I see a text "Solo quedarás apuntado si finalizas la compensación."

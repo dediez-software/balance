@@ -19,5 +19,7 @@ final readonly class ContributionContext
         public string $token,
         public bool $allowSharedCredit = false,
         public ?PropertyId $propertyId = null,
+        public ?int $reservationHours = null,
+        public bool $onePendingPerOrigin = false,
     ) {}
 }

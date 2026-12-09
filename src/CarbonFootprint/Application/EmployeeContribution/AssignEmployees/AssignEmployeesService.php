@@ -13,7 +13,9 @@ use App\CarbonFootprint\Domain\Model\EmployeeContribution\EmployeeContributionRe
 use App\CarbonFootprint\Domain\Model\EmployeeParticipation\EmployeeParticipationRepository;
 use App\CarbonFootprint\Domain\Model\EventCarbonFootprint\EventCarbonFootprintRepository;
 use App\HumanResources\Domain\Model\Employee\EmployeeId;
+use App\HumanResources\Domain\Model\Employee\EmployeeRepository;
 use App\Security\Application\Action as SecurityAction;
+use App\Security\Domain\Model\Account\AccountId;
 use App\Security\Domain\Model\User\User;
 use App\Shared\Application\CommandBus\Command;
 use App\Shared\Application\CommandBus\CommandHandler;
@@ -32,6 +34,7 @@ class AssignEmployeesService implements CommandHandler
         private RegisterEmployeeContributionService $registerEmployeeContributionService,
         private RegisterEmployeeParticipationService $registerEmployeeParticipationService,
         private EmployeeParticipationRepository $employeeParticipationRepository,
+        private EmployeeRepository $employeeRepository,
     ) {}
 
     public function __invoke(AssignEmployeesRequest $request, User $user): AssignEmployeesResponse
@@ -53,6 +56,24 @@ class AssignEmployeesService implements CommandHandler
         }
 
         $existingContributions = $this->employeeContributionRepository->findByEventCarbonFootprintId($request->eventCarbonFootprintId);
+
+        $accountId = $eventCarbonFootprint->accountId();
+
+        if (null === $accountId) {
+            throw new \InvalidArgumentException('EventCarbonFootprint has no accountId');
+        }
+
+        foreach ($request->employees as $assignedEmployee) {
+            foreach ($existingContributions as $existingContribution) {
+                $subjectEmployeeId = $existingContribution->employeeId();
+
+                if ($subjectEmployeeId instanceof EmployeeId && $subjectEmployeeId->equals($assignedEmployee->employeeId)) {
+                    continue 2;
+                }
+            }
+
+            $this->ensureAssignable($assignedEmployee->employeeId, $accountId);
+        }
 
         $requestedEmployeeIds = array_map(
             static fn(AssignedEmployee $assignedEmployee) => (string) $assignedEmployee->employeeId,
@@ -118,6 +139,15 @@ class AssignEmployeesService implements CommandHandler
         $this->eventCarbonFootprintRepository->add($eventCarbonFootprint);
 
         return new AssignEmployeesResponse();
+    }
+
+    private function ensureAssignable(EmployeeId $employeeId, AccountId $accountId): void
+    {
+        $employee = $this->employeeRepository->find($employeeId);
+
+        if (null === $employee || $employee->isRemoved() || !$employee->accountId()->equals($accountId)) {
+            throw new \InvalidArgumentException('Employee not found');
+        }
     }
 
     public function isHandled(Command $command): bool

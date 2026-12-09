@@ -39,16 +39,16 @@ class RegisterEmployeeContributionService implements CommandHandler
 
         $this->eventCarbonFootprintAuthorizer->denyUnlessCanDoThat($eventCarbonFootprint, SecurityAction::Edit, $user);
 
-        $employee = $this->employeeRepository->find($request->employeeId);
-
-        if (null == $employee) {
-            throw new \InvalidArgumentException('Employee not found');
-        }
-
         $accountId = $eventCarbonFootprint->accountId();
 
         if (null == $accountId) {
             throw new \InvalidArgumentException('EventCarbonFootprint has no accountId');
+        }
+
+        $employee = $this->employeeRepository->find($request->employeeId);
+
+        if (null === $employee || $employee->isRemoved() || !$employee->accountId()->equals($accountId)) {
+            throw new \InvalidArgumentException('Employee not found');
         }
 
         $employeeContribution = new EmployeeContribution(EmployeeContributionId::generate());

@@ -34,5 +34,7 @@ final class RegisterProjectContributionRequest
         public readonly ?\DateTimeImmutable $now = null,
         public readonly bool $allowSharedCredit = false,
         public readonly ?PropertyId $propertyId = null,
+        public readonly ?int $reservationHours = null,
+        public readonly bool $onePendingPerOrigin = false,
     ) {}
 }

@@ -30,6 +30,7 @@ class CheckoutController extends AbstractController
 
     public function __construct(
         private PublicFormRateLimiter $attendeeSurveyRateLimiter,
+        private int $publicReservationHours,
     ) {}
 
     public function __invoke(
@@ -63,6 +64,10 @@ class CheckoutController extends AbstractController
             throw $this->createAccessDeniedException('Token CSRF no válido');
         }
 
+        if ($request->isMethod('POST') && isset($request->request->all('contribution')['pay']) && !$this->attendeeSurveyRateLimiter->checkPayment($request)) {
+            return new Response('Demasiados intentos. Por favor espere.', Response::HTTP_TOO_MANY_REQUESTS);
+        }
+
         $context = new ContributionContext(
             accountId: $accountId,
             co2eqKg: (float) $response->emissions()->co2eq(),
@@ -71,6 +76,8 @@ class CheckoutController extends AbstractController
             originName: $survey->event->name(),
             token: $token,
             allowSharedCredit: true,
+            reservationHours: $this->publicReservationHours,
+            onePendingPerOrigin: true,
         );
         $contestHost = ContestPublicHandler::hostForEvent($survey->event->id());
         $contest = $contestHandler->activeContest($contestHost);

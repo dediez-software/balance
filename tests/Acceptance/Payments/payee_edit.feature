@@ -21,11 +21,11 @@ Feature:
     Scenario: Blocking and unblocking a payee
         Given payee "Hotel X SL" with id "P1" for "account" "666" exists
         When I am logged as "admin@dediez.software"
-        When I go to "/es/admin/payees/block/P1"
+        When I go to "/es/admin/payees/block/P1" with csrf token "payee-block"
         When I follow redirect
         Then the response status should be 200
         Then payee "P1" should be "blocked"
-        When I go to "/es/admin/payees/block/P1"
+        When I go to "/es/admin/payees/block/P1" with csrf token "payee-block"
         When I follow redirect
         Then payee "P1" should be "ready"
 
@@ -54,3 +54,17 @@ Feature:
         When I am logged as "owner@dediez.software"
         When I go to "/es/admin/payees/edit/P1"
         Then the response status should be 403
+
+    Scenario: Blocking a payee without a CSRF token is forbidden
+        Given payee "Hotel X SL" with id "P1" for "account" "666" exists
+        When I am logged as "admin@dediez.software"
+        When I go to "/es/admin/payees/block/P1"
+        Then the response status should be 403
+        Then payee "P1" should be "ready"
+
+    Scenario: Blocking a payee with the public stateless token is forbidden
+        Given payee "Hotel X SL" with id "P1" for "account" "666" exists
+        When I am logged as "admin@dediez.software"
+        When I go to "/es/admin/payees/block/P1?_token=csrf-token" from the same origin
+        Then the response status should be 403
+        Then payee "P1" should be "ready"

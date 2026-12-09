@@ -49,7 +49,7 @@ class RegisterEmployeeContributionServiceTest extends TestCase
     public function testRegisteringCreatesAPendingContributionForTheEmployee(): void
     {
         $eventCarbonFootprint = $this->registeredEventCarbonFootprint();
-        $employee = EmployeeMother::fromNameAndEmail('John Doe', 'john@example.com');
+        $employee = EmployeeMother::from('John Doe', 'john@example.com', (string) EmployeeId::generate(), 'account-id');
         $this->employeeRepository->add($employee);
 
         $response = ($this->sut)(
@@ -62,6 +62,37 @@ class RegisterEmployeeContributionServiceTest extends TestCase
         $this->assertTrue($contribution->status()->isPending());
         $this->assertTrue($contribution->employeeId()?->equals($employee->id()));
         $this->assertSame('John Doe', $contribution->employeeName());
+    }
+
+    public function testRejectsAnEmployeeOfAnotherAccount(): void
+    {
+        $eventCarbonFootprint = $this->registeredEventCarbonFootprint();
+        $employee = EmployeeMother::forAccount('other-account-id');
+        $this->employeeRepository->add($employee);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Employee not found');
+
+        ($this->sut)(
+            new RegisterEmployeeContributionRequest($eventCarbonFootprint->id(), $employee->id()),
+            $this->ownerUser(),
+        );
+    }
+
+    public function testRejectsARemovedEmployee(): void
+    {
+        $eventCarbonFootprint = $this->registeredEventCarbonFootprint();
+        $employee = EmployeeMother::forAccount('account-id');
+        $employee->remove();
+        $this->employeeRepository->add($employee);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Employee not found');
+
+        ($this->sut)(
+            new RegisterEmployeeContributionRequest($eventCarbonFootprint->id(), $employee->id()),
+            $this->ownerUser(),
+        );
     }
 
     public function testMissingEventCarbonFootprintThrows(): void

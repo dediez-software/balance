@@ -57,7 +57,7 @@ Feature:
         Given user "admin@dediez.software" with role "ROLE_ADMIN" exists
         Given an importation with id "123" of type "mobilities" from account "mycompany" exists
         When I am logged as "admin@dediez.software"
-        When I go to "/es/mobilities/import/123/finish"
+        When I go to "/es/mobilities/import/123/finish" with csrf token "import-finish"
         Then the response status should be 200
 
     Scenario: As an admin I can view an executed mobilities importation
@@ -67,3 +67,29 @@ Feature:
         When I am logged as "admin@dediez.software"
         When I go to "/es/mobilities/import/123/results"
         Then the response status should be 200
+
+    Scenario: Finishing a mobilities importation without a CSRF token is forbidden
+        Given account "MyCompany" with id "mycompany" exists
+        Given user "admin@dediez.software" with role "ROLE_ADMIN" exists
+        Given an importation with id "123" of type "mobilities" from account "mycompany" exists
+        When I am logged as "admin@dediez.software"
+        When I go to "/es/mobilities/import/123/finish"
+        Then the response status should be 403
+
+    Scenario: Finishing a mobilities importation with the public stateless token is forbidden
+        Given account "MyCompany" with id "mycompany" exists
+        Given user "admin@dediez.software" with role "ROLE_ADMIN" exists
+        Given an importation with id "123" of type "mobilities" from account "mycompany" exists
+        When I am logged as "admin@dediez.software"
+        When I go to "/es/mobilities/import/123/finish?_token=csrf-token" from the same origin
+        Then the response status should be 403
+
+    Scenario: Visiting assign-values when all fields are already paired does not execute the importation
+        Given account "MyCompany" with id "mycompany" exists
+        Given user "admin@dediez.software" with role "ROLE_ADMIN" exists
+        Given a fully paired importation with id "123" of type "mobilities" from account "mycompany" exists
+        When I am logged as "admin@dediez.software"
+        When I go to "/es/mobilities/import/123/assign-values"
+        Then the response status should be 200
+        Then I see a form
+        Then importation "123" should not be executed

@@ -51,4 +51,6 @@ interface ProjectContributionRepository
 
     /** @return array<string, list<ProjectContributionCreditAllocation>> */
     public function findAllocationsByAccount(AccountId $creditAccountId): array;
+
+    public function hasLivePendingForOrigin(ProjectContributionOrigin $origin, string $originId, \DateTimeImmutable $now): bool;
 }

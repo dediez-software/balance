@@ -105,7 +105,7 @@
                         {% endif %}
 
                         {% if element.status.value == 'pending' %}
-                            <a href="{{ path('credit_purchases_cancel', {'creditPurchaseId': element.id}) }}"
+                            <a href="{{ path('credit_purchases_cancel', {'creditPurchaseId': element.id, '_token': csrf_token('credit-purchase-cancel')}) }}"
                                class="btn btn-sm btn-outline-danger"
                                data-controller="confirm"
                                data-confirm-text-param="{{ '¿Está seguro de que desea cancelar esta solicitud?' | trans }}"

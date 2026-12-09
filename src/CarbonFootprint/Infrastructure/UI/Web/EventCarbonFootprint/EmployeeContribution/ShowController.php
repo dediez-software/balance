@@ -9,7 +9,6 @@ use App\CarbonFootprint\Application\EmployeeContribution\Show\GetEmployeeContrib
 use App\CarbonFootprint\Domain\Model\EmployeeContribution\EmployeeContributionId;
 use App\CarbonFootprint\Domain\Model\Mobility\MobilityFilter;
 use App\CarbonFootprint\Domain\Model\Mobility\MobilityRepository;
-use App\EventOperations\Domain\Model\Event\EventId;
 use App\EventOperations\Domain\Model\Event\EventRepository;
 use App\Security\Application\UnauthorizedActionException;
 use App\Security\Infrastructure\Symfony\Security\LoggedUser;
@@ -39,6 +38,10 @@ class ShowController extends AbstractController
             throw $this->createNotFoundException('Contribución de empleado no encontrada');
         }
 
+        if (null === $response->eventId || (string) $response->eventId !== $eventId) {
+            throw $this->createNotFoundException('Contribución de empleado no encontrada');
+        }
+
         $mobilitiesById = [];
         foreach ($mobilityRepository->findByFilter(new MobilityFilter(limit: 0)) as $mobility) {
             $mobilitiesById[(string) $mobility->id()] = $mobility;
@@ -46,7 +49,7 @@ class ShowController extends AbstractController
 
         return $this->render('@carbon_footprint/event_carbon_footprints/employee_contribution/show.html.twig', [
             'eventId' => $eventId,
-            'event' => $eventRepository->find(new EventId($eventId)),
+            'event' => $eventRepository->find($response->eventId),
             'employeeContribution' => $response->employeeContribution,
             'mobilitiesById' => $mobilitiesById,
         ]);

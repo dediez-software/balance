@@ -27,5 +27,5 @@ Feature:
         When I am logged as "owner@dediez.software"
         When I go to "/es/projects"
         Then the response status should be 403
-        When I go to "/es/projects/1111/select"
+        When I go to "/es/projects/1111/select" with csrf token "project-select"
         Then the response status should be 403

@@ -74,6 +74,17 @@ Feature:
         Then the response status should be 200
         Then I see a text "Ya hay una inscripción con este email."
 
+    Scenario: A plus alias of an entered email cannot enter
+        Given contest "Concurso de verano" with id "C1" of account "666" for "event" "333" exists
+        Given contest "C1" is published
+        Given contest "C1" has a confirmed entry with id "N1" named "Ana García" and email "ana@gmail.com"
+        Given attendee survey response with id "R1" for attendee survey "AS1" using mobility "M1" exists
+        When I go to "/es/carbon-footprint/attendee-survey/token-abc/result/R1/contest"
+        When I tick the checkbox "register_contest_entry[consent]"
+        When I submit a form with "name:Ana García|email:a.na+2@gmail.com|country:ES" and button "Participar en el concurso"
+        Then the response status should be 200
+        Then I see a text "Ya hay una inscripción con este email."
+
     Scenario: Out of its period the contest is not offered
         Given contest "Concurso de verano" with id "C1" of account "666" for "event" "333" exists
         Given contest "C1" runs from "-10 days" to "-1 day"

@@ -39,16 +39,16 @@ class RegisterProviderContributionService implements CommandHandler
 
         $this->eventCarbonFootprintAuthorizer->denyUnlessCanDoThat($eventCarbonFootprint, SecurityAction::Edit, $user);
 
-        $provider = $this->providerRepository->find($request->providerId);
-
-        if (null == $provider) {
-            throw new \InvalidArgumentException('Provider not found');
-        }
-
         $accountId = $eventCarbonFootprint->accountId();
 
         if (null == $accountId) {
             throw new \InvalidArgumentException('EventCarbonFootprint has no accountId');
+        }
+
+        $provider = $this->providerRepository->find($request->providerId);
+
+        if (null === $provider || $provider->isRemoved() || null === $provider->accountId() || !$accountId->equals($provider->accountId())) {
+            throw new \InvalidArgumentException('Provider not found');
         }
 
         $providerContribution = new ProviderContribution(ProviderContributionId::generate());

@@ -10,6 +10,7 @@ use App\CarbonFootprint\Domain\Model\Contest\ContestRepository;
 use App\CarbonFootprint\Domain\Model\ContestEntry\ContestEntry;
 use App\CarbonFootprint\Domain\Model\ContestEntry\ContestEntryAlreadyExistsException;
 use App\CarbonFootprint\Domain\Model\ContestEntry\ContestEntryCountryNotAllowedException;
+use App\CarbonFootprint\Domain\Model\ContestEntry\ContestEntryFilter;
 use App\CarbonFootprint\Domain\Model\ContestEntry\ContestEntryRepository;
 use App\Security\Application\Account\AccountFeaturesPolicy;
 use App\Security\Domain\Model\Account\AccountFeature;
@@ -63,6 +64,22 @@ class CheckContestEntryEligibilityService
 
         if ($byEmail instanceof ContestEntry && !($pendingEntry instanceof ContestEntry && $byEmail->id()->equals($pendingEntry->id()))) {
             throw new ContestEntryAlreadyExistsException();
+        }
+
+        if ('' !== $email) {
+            $canonical = ContestEntry::canonicalEmail($request->email);
+
+            foreach ($this->contestEntryRepository->findByFilter(new ContestEntryFilter($contest->id(), limit: 0)) as $entry) {
+                $entryEmail = $entry->email();
+
+                if (null === $entryEmail || ($pendingEntry instanceof ContestEntry && $entry->id()->equals($pendingEntry->id()))) {
+                    continue;
+                }
+
+                if (ContestEntry::canonicalEmail($entryEmail) === $canonical) {
+                    throw new ContestEntryAlreadyExistsException();
+                }
+            }
         }
 
         return new CheckContestEntryEligibilityResponse($contest, $pendingEntry);

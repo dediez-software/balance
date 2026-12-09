@@ -28,6 +28,24 @@ final class GenericGeneratorTest extends TestCase
         $this->assertStringNotContainsString('data:text/html', $html);
     }
 
+    public function testTheMarkdownDropsRemoteImages(): void
+    {
+        $html = $this->styledHtml('Texto ![x](http://10.0.0.5/a.png) final');
+
+        $this->assertStringNotContainsString('<img', $html);
+        $this->assertStringNotContainsString('10.0.0.5', $html);
+        $this->assertStringContainsString('Texto x final', $html);
+    }
+
+    public function testTheMarkdownDropsLocalImages(): void
+    {
+        $html = $this->styledHtml('Texto ![y](/etc/a.png) final');
+
+        $this->assertStringNotContainsString('<img', $html);
+        $this->assertStringNotContainsString('/etc/a.png', $html);
+        $this->assertStringContainsString('Texto y final', $html);
+    }
+
     public function testTheMarkdownKeepsItsFormatting(): void
     {
         $html = $this->styledHtml("## Título\n\nTexto con **negrita** y *cursiva*.\n\n- elemento");

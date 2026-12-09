@@ -63,6 +63,7 @@ class AssignEmployeesServiceTest extends TestCase
             $registerEmployeeContribution,
             $registerEmployeeParticipation,
             $this->employeeParticipationRepository,
+            $this->employeeRepository,
         );
     }
 
@@ -169,6 +170,60 @@ class AssignEmployeesServiceTest extends TestCase
             new AssignEmployeesRequest($eventCarbonFootprint->id(), [new AssignedEmployee($employee->id()), new AssignedEmployee($otherEmployee->id())], 1, ConfidenceLevel::NinetyFive),
             $this->ownerUser(),
         );
+    }
+
+    public function testAForeignEmployeeInTheListChangesNothing(): void
+    {
+        $eventCarbonFootprint = $this->registeredEventCarbonFootprint();
+        $assignedEmployee = $this->registeredEmployee();
+        $newEmployee = $this->registeredEmployee();
+        $foreignEmployee = EmployeeMother::forAccount('other-account-id');
+        $this->employeeRepository->add($foreignEmployee);
+
+        ($this->sut)(
+            new AssignEmployeesRequest($eventCarbonFootprint->id(), [new AssignedEmployee($assignedEmployee->id())], 10, ConfidenceLevel::NinetyFive),
+            $this->ownerUser(),
+        );
+
+        try {
+            ($this->sut)(
+                new AssignEmployeesRequest($eventCarbonFootprint->id(), [
+                    new AssignedEmployee($newEmployee->id()),
+                    new AssignedEmployee($foreignEmployee->id()),
+                ], 10, ConfidenceLevel::NinetyFive),
+                $this->ownerUser(),
+            );
+            $this->fail('A foreign employee should be rejected');
+        } catch (\InvalidArgumentException $exception) {
+            $this->assertSame('Employee not found', $exception->getMessage());
+        }
+
+        $contributions = $this->employeeContributionRepository->findByEventCarbonFootprintId($eventCarbonFootprint->id());
+        $this->assertCount(1, $contributions);
+        $this->assertFalse($contributions[0]->status()->isIgnored());
+    }
+
+    public function testARemovedEmployeeThatWasAlreadyAssignedDoesNotBlockSaving(): void
+    {
+        $eventCarbonFootprint = $this->registeredEventCarbonFootprint();
+        $employee = $this->registeredEmployee();
+
+        ($this->sut)(
+            new AssignEmployeesRequest($eventCarbonFootprint->id(), [new AssignedEmployee($employee->id())], 10, ConfidenceLevel::NinetyFive),
+            $this->ownerUser(),
+        );
+
+        $employee->remove();
+        $this->employeeRepository->add($employee);
+
+        ($this->sut)(
+            new AssignEmployeesRequest($eventCarbonFootprint->id(), [new AssignedEmployee($employee->id())], 10, ConfidenceLevel::NinetyFive),
+            $this->ownerUser(),
+        );
+
+        $contributions = $this->employeeContributionRepository->findByEventCarbonFootprintId($eventCarbonFootprint->id());
+        $this->assertCount(1, $contributions);
+        $this->assertFalse($contributions[0]->status()->isIgnored());
     }
 
     public function testUnauthorizedAccessThrows(): void

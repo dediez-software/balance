@@ -9,6 +9,7 @@ use App\Balance\Domain\Model\Project\ProjectId;
 use App\Balance\Domain\Model\ProjectContribution\AllocatedCreditLine;
 use App\Balance\Domain\Model\ProjectContribution\ProjectContribution;
 use App\Balance\Domain\Model\ProjectContribution\ProjectContributionFilter;
+use App\Balance\Domain\Model\ProjectContribution\ProjectContributionId;
 use App\Balance\Domain\Model\ProjectContribution\ProjectContributionOrigin;
 use App\Balance\Domain\Model\ProjectContribution\ProjectContributionRepository;
 use App\Balance\Domain\Model\ProjectContribution\ProjectContributionScope;
@@ -395,6 +396,55 @@ abstract class ProjectContributionRepositoryTest extends KernelTestCase
 
         $this->assertSame(4.0, $repository->unallocatedSharedTonnes($distributorAccountId, $projectId, $now));
         $this->assertSame(0.0, $repository->unallocatedSharedTonnes($hotelAccountId, $projectId, $now));
+    }
+
+    public function testHasLivePendingForOriginWithALiveReservation(): void
+    {
+        $repository = $this->createSUT();
+
+        $originId = (string) ProjectContributionId::generate();
+        $repository->add(ProjectContributionMother::pending(originId: $originId, origin: ProjectContributionOrigin::AttendeeSurveyResponse));
+
+        $this->assertTrue($repository->hasLivePendingForOrigin(ProjectContributionOrigin::AttendeeSurveyResponse, $originId, new \DateTimeImmutable('NOW')));
+    }
+
+    public function testHasLivePendingForOriginIgnoresOverdueReservations(): void
+    {
+        $repository = $this->createSUT();
+
+        $originId = (string) ProjectContributionId::generate();
+        $repository->add(ProjectContributionMother::pending(expiresAt: new \DateTimeImmutable('-1 hour'), originId: $originId, origin: ProjectContributionOrigin::AttendeeSurveyResponse));
+
+        $this->assertFalse($repository->hasLivePendingForOrigin(ProjectContributionOrigin::AttendeeSurveyResponse, $originId, new \DateTimeImmutable('NOW')));
+    }
+
+    public function testHasLivePendingForOriginIgnoresPaidContributions(): void
+    {
+        $repository = $this->createSUT();
+
+        $originId = (string) ProjectContributionId::generate();
+        $repository->add(ProjectContributionMother::paid(originId: $originId, origin: ProjectContributionOrigin::AttendeeSurveyResponse));
+
+        $this->assertFalse($repository->hasLivePendingForOrigin(ProjectContributionOrigin::AttendeeSurveyResponse, $originId, new \DateTimeImmutable('NOW')));
+    }
+
+    public function testHasLivePendingForOriginIgnoresOtherOriginIds(): void
+    {
+        $repository = $this->createSUT();
+
+        $repository->add(ProjectContributionMother::pending(originId: (string) ProjectContributionId::generate(), origin: ProjectContributionOrigin::AttendeeSurveyResponse));
+
+        $this->assertFalse($repository->hasLivePendingForOrigin(ProjectContributionOrigin::AttendeeSurveyResponse, (string) ProjectContributionId::generate(), new \DateTimeImmutable('NOW')));
+    }
+
+    public function testHasLivePendingForOriginIgnoresOtherOrigins(): void
+    {
+        $repository = $this->createSUT();
+
+        $originId = (string) ProjectContributionId::generate();
+        $repository->add(ProjectContributionMother::pending(originId: $originId, origin: ProjectContributionOrigin::PropertyTripCalculation));
+
+        $this->assertFalse($repository->hasLivePendingForOrigin(ProjectContributionOrigin::AttendeeSurveyResponse, $originId, new \DateTimeImmutable('NOW')));
     }
 
     private function allocated(
