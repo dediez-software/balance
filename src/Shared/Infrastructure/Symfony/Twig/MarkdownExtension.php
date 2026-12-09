@@ -6,6 +6,7 @@ namespace App\Shared\Infrastructure\Symfony\Twig;
 
 use League\CommonMark\Extension\CommonMark\Node\Block\HtmlBlock;
 use League\CommonMark\Extension\CommonMark\Node\Inline\HtmlInline;
+use League\CommonMark\Extension\CommonMark\Node\Inline\Image;
 use League\CommonMark\Extension\ExternalLink\ExternalLinkExtension;
 use League\CommonMark\GithubFlavoredMarkdownConverter;
 use Twig\Extension\AbstractExtension;
@@ -34,6 +35,7 @@ class MarkdownExtension extends AbstractExtension
         $environment->addExtension(new ExternalLinkExtension());
         $environment->addRenderer(HtmlInline::class, new AllowedHtmlTagsRenderer(), 100);
         $environment->addRenderer(HtmlBlock::class, new AllowedHtmlTagsRenderer(), 100);
+        $environment->addRenderer(Image::class, new ImageAsTextRenderer(), 100);
     }
 
     public function getFilters(): array

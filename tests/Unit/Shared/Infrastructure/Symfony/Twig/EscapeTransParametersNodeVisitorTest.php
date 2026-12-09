@@ -34,6 +34,9 @@ class EscapeTransParametersNodeVisitorTest extends TestCase
         yield 'event handler' => ['<img src=x onerror=alert(1)>', 'onerror'];
         yield 'javascript link' => ['<a href="javascript:alert(1)">x</a>', 'javascript:'];
         yield 'attribute breakout' => ['" onmouseover="alert(1)', '"'];
+        yield 'image' => ['<img src="/x?_token=a">', '<img'];
+        yield 'relative link' => ['<a href="/es/documents/remove/1">Revisar</a>', 'href'];
+        yield 'external link' => ['<a href="https://e.com">x</a>', 'https://e.com'];
     }
 
     /**
@@ -42,6 +45,24 @@ class EscapeTransParametersNodeVisitorTest extends TestCase
     public function testDangerousHtmlIsRemoved(string $value, string $forbidden): void
     {
         $this->assertStringNotContainsString($forbidden, $this->render(self::TEMPLATE, ['v' => $value]));
+    }
+
+    public function testLinkTextIsKept(): void
+    {
+        $this->assertSame('Value: Revisar', $this->render(self::TEMPLATE, ['v' => '<a href="/x">Revisar</a>']));
+    }
+
+    public function testInlineFormattingLosesAttributes(): void
+    {
+        $this->assertSame('Value: <b>n</b>', $this->render(self::TEMPLATE, ['v' => '<b class="x" title="y">n</b>']));
+    }
+
+    public function testSmallAndBreakAreKept(): void
+    {
+        $output = $this->render(self::TEMPLATE, ['v' => '<small>a</small><br>']);
+
+        $this->assertStringContainsString('<small>a</small>', $output);
+        $this->assertStringContainsString('<br', $output);
     }
 
     public function testPlainTextIsEncoded(): void
@@ -131,9 +152,14 @@ class EscapeTransParametersNodeVisitorTest extends TestCase
         $translator = new IdentityTranslator();
         $sanitizer = new HtmlSanitizer(
             (new HtmlSanitizerConfig())
-                ->allowSafeElements()
-                ->allowLinkSchemes(['http', 'https', 'mailto'])
-                ->allowRelativeLinks(),
+                ->allowElement('b')
+                ->allowElement('strong')
+                ->allowElement('i')
+                ->allowElement('em')
+                ->allowElement('u')
+                ->allowElement('small')
+                ->allowElement('br')
+                ->blockElement('a'),
         );
 
         $twig = new Environment(new ArrayLoader([$name => $template]), ['strict_variables' => true, 'autoescape' => 'name']);

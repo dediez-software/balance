@@ -91,6 +91,47 @@ class MarkdownExtensionTest extends TestCase
         $this->assertStringContainsString('target="_blank"', $html);
     }
 
+    public function testItRendersAnImageWithoutTextAsItsEscapedUrl(): void
+    {
+        $sut = new MarkdownExtension();
+
+        $html = $sut->mdToHtml('![](/es/admin/users/remove/1?_token=x)');
+
+        $this->assertStringNotContainsString('<img', $html);
+        $this->assertStringContainsString('/es/admin/users/remove/1?_token=x', $html);
+    }
+
+    public function testItEscapesTheUrlOfAnImageWithoutText(): void
+    {
+        $sut = new MarkdownExtension();
+
+        $html = $sut->mdToHtml('![](/x?a=1&b=2)');
+
+        $this->assertStringNotContainsString('<img', $html);
+        $this->assertStringContainsString('/x?a=1&amp;b=2', $html);
+    }
+
+    public function testItRendersAnImageWithTextAsItsText(): void
+    {
+        $sut = new MarkdownExtension();
+
+        $html = $sut->mdToHtml('![texto](/x)');
+
+        $this->assertStringContainsString('texto', $html);
+        $this->assertStringNotContainsString('<img', $html);
+    }
+
+    public function testItEscapesTheHtmlOfAnImageText(): void
+    {
+        $sut = new MarkdownExtension();
+
+        $html = $sut->mdToHtml('![<script>alert(1)</script>](/y) ![<a href="/x">y</a>](/y)');
+
+        $this->assertStringNotContainsString('<script', $html);
+        $this->assertStringNotContainsString('<a href', $html);
+        $this->assertStringNotContainsString('<img', $html);
+    }
+
     public function testItKeepsRelativeLinksInTheSameTab(): void
     {
         $sut = new MarkdownExtension();
