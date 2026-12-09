@@ -14,25 +14,29 @@
 {% block content %}
     {{ form_start(form) }}
     <twig:Card>
-        {% set notPairedFields = form | filter(v => v.vars.name in notConfiguredFields) %}
+        {% if notConfiguredFields is empty %}
+            <twig:Alert type="info">{{ 'Todos los campos están configurados. Pulse Continuar para iniciar la importación.' | trans }}</twig:Alert>
+        {% else %}
+            {% set notPairedFields = form | filter(v => v.vars.name in notConfiguredFields) %}
 
-        {% set columns = [
-            {
-                'label': 'Campo no emparejado' | trans,
-            }, {
-                'label': 'Asignar valor' | trans,
-            }
-        ] %}
+            {% set columns = [
+                {
+                    'label': 'Campo no emparejado' | trans,
+                }, {
+                    'label': 'Asignar valor' | trans,
+                }
+            ] %}
 
-        <twig:List:Table :columns="columns" :elements="notPairedFields">
-            <td class="col-6">
-                <label class="form-label" for="{{ element.vars.id }}">{{ element.vars.name | trans({}, 'fields') }}</label>
-            </td>
-            <td class="col-6">
-                {{ form_widget(element) }}
-                {{ form_errors(element) }}
-            </td>
-        </twig:List:Table>
+            <twig:List:Table :columns="columns" :elements="notPairedFields">
+                <td class="col-6">
+                    <label class="form-label" for="{{ element.vars.id }}">{{ element.vars.name | trans({}, 'fields') }}</label>
+                </td>
+                <td class="col-6">
+                    {{ form_widget(element) }}
+                    {{ form_errors(element) }}
+                </td>
+            </twig:List:Table>
+        {% endif %}
 
         <twig:ActionBar>
             <twig:ActionBar:Button type="outline-primary" :button="form.continue" />

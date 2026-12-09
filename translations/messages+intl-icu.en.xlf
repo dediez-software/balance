@@ -4101,6 +4101,10 @@
         <source>Copia de seguridad del sistema terminada con el estado «{status}»: {copied} ficheros copiados, {failed} no copiados y {errors} errores registrados</source>
         <target>System backup finished with status “{status}”: {copied} files copied, {failed} not copied and {errors} errors recorded</target>
       </trans-unit>
+      <trans-unit id="HGEf1Oi" resname="Todos los campos están configurados. Pulse Continuar para iniciar la importación.">
+        <source>Todos los campos están configurados. Pulse Continuar para iniciar la importación.</source>
+        <target>All fields are configured. Click Continue to start the import.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

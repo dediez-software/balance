@@ -46,7 +46,6 @@ use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\DomCrawler\Field\ChoiceFormField;
 use Symfony\Component\DomCrawler\Field\FileFormField;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
-use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 
 final class LibraryContext implements Context
 {
@@ -580,7 +579,7 @@ final class LibraryContext implements Context
         $media = $this->getLastUploadedMedia();
         $this->lastRemovedMediaPath = $media->path();
 
-        $token = $this->client->getContainer()->get(CsrfTokenManagerInterface::class)->getToken('remove')->getValue();
+        $token = $this->client->csrfToken('remove');
 
         $this->client->request(
             'GET',

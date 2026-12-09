@@ -396,7 +396,7 @@ final class SecurityContext implements Context
     #[Then('going to :path with csrf token :tokenId redirects to :target')]
     public function goingToWithCsrfTokenRedirectsTo(string $path, string $tokenId, string $target): void
     {
-        $token = $this->client->getContainer()->get(CsrfTokenManagerInterface::class)->getToken($tokenId)->getValue();
+        $token = $this->client->csrfToken($tokenId);
         $separator = str_contains($path, '?') ? '&' : '?';
 
         $this->client->catchExceptions(true);

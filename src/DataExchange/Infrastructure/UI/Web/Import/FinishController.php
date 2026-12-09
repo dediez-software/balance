@@ -7,6 +7,7 @@ namespace App\DataExchange\Infrastructure\UI\Web\Import;
 use App\DataExchange\Application\Importation\Execute\ExecuteImportationRequest;
 use App\DataExchange\Application\Importation\Execute\ExecuteImportationService;
 use App\Security\Infrastructure\Symfony\Security\LoggedUser;
+use App\Shared\Infrastructure\UI\Web\CsrfProtected;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -14,6 +15,7 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Translation\TranslatableMessage;
 
 #[Route('/{code}/import/{id}/finish', name: 'import_finish')]
+#[CsrfProtected('import-finish')]
 class FinishController extends AbstractController
 {
     use AuthorizeTrait;

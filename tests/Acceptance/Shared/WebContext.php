@@ -21,7 +21,6 @@ use Symfony\Component\DomCrawler\Field\ChoiceFormField;
 use Symfony\Component\DomCrawler\Field\FileFormField;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\Security\Core\Exception\LogoutException;
-use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 
 final class WebContext implements Context
 {
@@ -108,18 +107,22 @@ final class WebContext implements Context
     #[When('I go to :path with csrf token :tokenId as :parameter')]
     public function iGoToWithCsrfToken(string $path, string $tokenId, string $parameter = '_token'): void
     {
-        $tokenManager = $this->client->getContainer()->get(CsrfTokenManagerInterface::class);
-        $token = $tokenManager->getToken($tokenId)->getValue();
+        $token = $this->client->csrfToken($tokenId);
         $separator = str_contains($path, '?') ? '&' : '?';
 
         $this->client->request('GET', $path . $separator . $parameter . '=' . urlencode($token), ['HTTP_SEC_FETCH_SITE' => 'same-origin']);
     }
 
+    #[When('I go to :path from the same origin')]
+    public function iGoToFromTheSameOrigin(string $path): void
+    {
+        $this->client->request('GET', $path, ['HTTP_SEC_FETCH_SITE' => 'same-origin']);
+    }
+
     #[When('I request :path by ajax with csrf token :tokenId')]
     public function iRequestByAjaxWithCsrfToken(string $path, string $tokenId): void
     {
-        $tokenManager = $this->client->getContainer()->get(CsrfTokenManagerInterface::class);
-        $token = $tokenManager->getToken($tokenId)->getValue();
+        $token = $this->client->csrfToken($tokenId);
         $separator = str_contains($path, '?') ? '&' : '?';
 
         $this->client->request('GET', $path . $separator . '_token=' . urlencode($token), [
