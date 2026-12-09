@@ -21,7 +21,6 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
-use Symfony\Component\Security\Core\Exception\CustomUserMessageAuthenticationException;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Security\Http\Authenticator\InteractiveAuthenticatorInterface;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
@@ -68,7 +67,7 @@ final class ApiLoginAuthenticator implements InteractiveAuthenticatorInterface
 
             if ($user instanceof SecurityUser && $this->passwordHasher->isPasswordValid($user, $secret)) {
                 if (null !== $this->effectiveTwoFactorMethod->resolve($user)) {
-                    throw new CustomUserMessageAuthenticationException('Two-factor authentication is enabled for this user: use an API token.');
+                    return false;
                 }
 
                 return true;

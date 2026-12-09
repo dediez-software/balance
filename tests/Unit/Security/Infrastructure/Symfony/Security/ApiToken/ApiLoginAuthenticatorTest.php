@@ -30,7 +30,6 @@ use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Core\Exception\BadCredentialsException;
-use Symfony\Component\Security\Core\Exception\CustomUserMessageAuthenticationException;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Http\Authenticator\InteractiveAuthenticatorInterface;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
@@ -127,8 +126,7 @@ class ApiLoginAuthenticatorTest extends TestCase
     {
         $this->user = new SecurityUser(UserMother::withTwoFactorMethod('two-factor@dediez.software', TwoFactorMethod::Email));
 
-        $this->expectException(CustomUserMessageAuthenticationException::class);
-        $this->expectExceptionMessage('Two-factor authentication is enabled for this user: use an API token.');
+        $this->expectException(BadCredentialsException::class);
 
         $this->checkCredentials($this->createSUT(self::PASSWORD)->authenticate(new Request()));
     }

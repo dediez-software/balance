@@ -231,7 +231,7 @@ Feature:
         """
         {
             "code": 401,
-            "message": "Two-factor authentication is enabled for this user: use an API token."
+            "message": "Credenciales no válidas."
         }
         """
 

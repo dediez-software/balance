@@ -2,6 +2,13 @@ import { Controller } from '@hotwired/stimulus';
 
 import ApexCharts from 'apexcharts';
 
+const escapeHtml = (value) => String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+
 export default class extends Controller {
     static values = {
         title: String,
@@ -93,7 +100,8 @@ export default class extends Controller {
             },
             legend: {
                 show: this.legendValue,
-                position: "bottom"
+                position: "bottom",
+                formatter: (seriesName) => escapeHtml(seriesName),
             },
             grid: {
                 show: true,
@@ -122,11 +130,12 @@ export default class extends Controller {
                     fontFamily: 'Inter, sans-serif',
                     fontSize: '14px'
                 },
+                x: {
+                    formatter: (value) => escapeHtml(value),
+                },
                 y: {
                     title: {
-                        formatter: (title) => {
-                            return title + ': ';
-                        }
+                        formatter: (title) => escapeHtml(title) + ': ',
                     }
                 }
             },
