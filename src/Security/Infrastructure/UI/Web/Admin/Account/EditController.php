@@ -6,6 +6,7 @@ namespace App\Security\Infrastructure\UI\Web\Admin\Account;
 
 use App\Security\Application\Account\Update\UpdateAccountRequest;
 use App\Security\Application\Account\Update\UpdateAccountService;
+use App\Security\Application\Synchronization\ReplicaManagementPolicy;
 use App\Security\Application\UnauthorizedActionException;
 use App\Security\Domain\Model\Account\AccountIsNotConsultantException;
 use App\Security\Domain\Model\Account\AccountRepository;
@@ -39,6 +40,7 @@ class EditController extends AbstractController
         UpdateAccountService $updateAccount,
         Request $request,
         TranslatorInterface $translator,
+        ReplicaManagementPolicy $replicaPolicy,
     ): Response {
         $user = $loggedUser();
 
@@ -53,7 +55,11 @@ class EditController extends AbstractController
             apiTokensEnabled: $account->allowsApiTokens(),
         );
 
-        $form = $this->createForm(UpdateAccountType::class, $updateRequest);
+        $synchronized = $replicaPolicy->locksAccounts();
+
+        $form = $this->createForm(UpdateAccountType::class, $updateRequest, [
+            'synchronized' => $synchronized,
+        ]);
 
         $hasConsultantError = false;
 
@@ -84,6 +90,7 @@ class EditController extends AbstractController
         return $this->render('@security/admin/accounts/edit.html.twig', [
             'account' => $account,
             'form' => $form->createView(),
+            'synchronized' => $synchronized,
         ]);
     }
 

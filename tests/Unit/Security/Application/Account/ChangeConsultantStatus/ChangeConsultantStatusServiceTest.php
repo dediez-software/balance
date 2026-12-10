@@ -7,6 +7,7 @@ namespace App\Tests\Unit\Security\Application\Account\ChangeConsultantStatus;
 use App\Security\Application\Account\ChangeConsultantStatus\ChangeConsultantStatusRequest;
 use App\Security\Application\Account\ChangeConsultantStatus\ChangeConsultantStatusService;
 use App\Security\Application\Account\ConsultantPolicy;
+use App\Security\Application\Synchronization\ReplicaManagementPolicy;
 use App\Security\Application\UnauthorizedActionException;
 use App\Security\Domain\Model\Account\AccountConsultantStatusChanged;
 use App\Security\Domain\Model\Account\AccountType;
@@ -14,6 +15,7 @@ use App\Security\Domain\Model\Account\ConsultantHasAssignedAccountsException;
 use App\Security\Infrastructure\Persistence\InMemory\Repository\InMemoryAccountRepository;
 use App\Shared\Domain\Event\DomainEventPublisher;
 use App\Tests\Unit\Security\Application\Account\AccountAuthorizerMother;
+use App\Tests\Unit\Security\Application\Synchronization\ReplicaManagementPolicyMother;
 use App\Tests\Unit\Security\Domain\Model\Account\AccountMother;
 use App\Tests\Unit\Security\Domain\Model\User\UserMother;
 use App\Tests\Unit\Shared\Domain\Event\SpyDomainEventSubscriber;
@@ -140,10 +142,24 @@ class ChangeConsultantStatusServiceTest extends TestCase
         $this->assertTrue($sut->isHandled(new ChangeConsultantStatusRequest($account->id())));
     }
 
-    private function createSUT(InMemoryAccountRepository $repository): ChangeConsultantStatusService
+    public function testInReplicaChangingTheConsultantStatusIsUnauthorized(): void
     {
-        $authorizer = AccountAuthorizerMother::create();
+        $repository = new InMemoryAccountRepository();
+        $account = AccountMother::fromName('MyAccount');
+        $repository->add($account);
 
-        return new ChangeConsultantStatusService($repository, $authorizer, new ConsultantPolicy($repository));
+        $sut = $this->createSUT($repository, ReplicaManagementPolicyMother::replica());
+
+        $this->expectException(UnauthorizedActionException::class);
+
+        $sut(new ChangeConsultantStatusRequest($account->id(), true), UserMother::adminUser());
+    }
+
+    private function createSUT(InMemoryAccountRepository $repository, ?ReplicaManagementPolicy $replicaPolicy = null): ChangeConsultantStatusService
+    {
+        $replicaPolicy ??= ReplicaManagementPolicyMother::permissive();
+        $authorizer = AccountAuthorizerMother::create($replicaPolicy);
+
+        return new ChangeConsultantStatusService($repository, $authorizer, new ConsultantPolicy($repository), $replicaPolicy);
     }
 }

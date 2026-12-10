@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Security\Application\User\Remove;
 
+use App\Security\Application\Synchronization\ReplicaManagementPolicy;
 use App\Security\Application\UnauthorizedActionException;
 use App\Security\Application\User\Remove\RemoveUserRequest;
 use App\Security\Application\User\Remove\RemoveUserService;
+use App\Security\Domain\Model\Account\AccountId;
+use App\Security\Domain\Model\User\Role;
 use App\Security\Domain\Model\User\UserRemoved;
 use App\Security\Infrastructure\Persistence\InMemory\Repository\InMemoryUserRepository;
 use App\Shared\Domain\Event\DomainEventPublisher;
+use App\Tests\Unit\Security\Application\Synchronization\ReplicaManagementPolicyMother;
 use App\Tests\Unit\Security\Application\User\UserAuthorizerMother;
 use App\Tests\Unit\Security\Domain\Model\User\UserMother;
 use App\Tests\Unit\Shared\Domain\Event\SpyDomainEventSubscriber;
@@ -109,8 +113,19 @@ class RemoveUserServiceTest extends TestCase
         $this->assertTrue($result);
     }
 
-    private function createSUT(InMemoryUserRepository $repository): RemoveUserService
+    public function testInReplicaRemovingAUserWithAccountIsUnauthorized(): void
     {
-        return new RemoveUserService($repository, UserAuthorizerMother::create());
+        $repository = new InMemoryUserRepository();
+        $user = UserMother::fromUsernameAndRoleAndAccount('user@dediez.software', Role::User, AccountId::generate());
+        $repository->add($user);
+
+        $this->expectException(UnauthorizedActionException::class);
+
+        $this->createSUT($repository, ReplicaManagementPolicyMother::replica())(new RemoveUserRequest(userId: $user->id()), UserMother::adminUser());
+    }
+
+    private function createSUT(InMemoryUserRepository $repository, ?ReplicaManagementPolicy $replicaPolicy = null): RemoveUserService
+    {
+        return new RemoveUserService($repository, UserAuthorizerMother::create($replicaPolicy));
     }
 }

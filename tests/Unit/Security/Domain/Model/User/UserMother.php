@@ -121,6 +121,21 @@ class UserMother
         );
     }
 
+    public static function linkedTo(string $username, AccountId $accountId, string $userRef, Role ...$roles): User
+    {
+        $user = new User(
+            id: UserId::generate(),
+            username: $username,
+            password: 'apassword',
+            accountId: $accountId,
+            roles: array_values($roles),
+            registeredAt: new \DateTimeImmutable('NOW'),
+        );
+        $user->linkReference($userRef);
+
+        return $user;
+    }
+
     public static function from(UserId $userId, string $username = 'username', Role $role = Role::User, ?AccountId $accountId = null, ?RecoverToken $recoverToken = null, ?Account $account = null, ?TwoFactorMethod $twoFactorMethod = null, ?string $totpSecret = null): User
     {
         return new User(

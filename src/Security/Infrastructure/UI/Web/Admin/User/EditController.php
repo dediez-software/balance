@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Security\Infrastructure\UI\Web\Admin\User;
 
 use App\Security\Application\Action;
+use App\Security\Application\Synchronization\ReplicaManagementPolicy;
 use App\Security\Application\UnauthorizedActionException;
 use App\Security\Application\User\UpdateProfile\UpdateProfileRequest;
 use App\Security\Application\User\UpdateProfile\UpdateProfileService;
@@ -37,6 +38,7 @@ class EditController extends AbstractController
         UserRepository $userRepository,
         UpdateProfileService $updateProfile,
         Request $request,
+        ReplicaManagementPolicy $replicaPolicy,
     ): Response {
         $user = $this->getUserFromId($userId, $userRepository);
 
@@ -44,7 +46,11 @@ class EditController extends AbstractController
 
         $performBy = $loggedUser();
 
-        $form = $this->createForm(AdminEditUserType::class, new EditUser($user->roles(), $user->preferredLocale()));
+        $lockedRoles = $replicaPolicy->lockedRolesFor($user);
+
+        $form = $this->createForm(AdminEditUserType::class, new EditUser($user->roles(), $user->preferredLocale()), [
+            'locked_roles' => $lockedRoles,
+        ]);
 
         /** @var Role[] $manageableRoles */
         $manageableRoles = array_values($form->get('roles')->getConfig()->getOption('choices'));
@@ -71,6 +77,7 @@ class EditController extends AbstractController
         return $this->render('@security/admin/users/edit.html.twig', [
             'user' => $user,
             'form' => $form->createView(),
+            'lockedRoles' => $lockedRoles,
         ]);
     }
 }

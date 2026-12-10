@@ -48,6 +48,30 @@ class DoctrineAccountRepository implements AccountRepository
         ;
     }
 
+    public function findIncludingRemoved(AccountId $accountId): ?Account
+    {
+        return $this->manager->createQueryBuilder()
+            ->select('a')
+            ->from(Account::class, 'a')
+            ->where('a.id = :id')
+            ->setParameter('id', $accountId)
+            ->getQuery()
+            ->getOneOrNullResult()
+        ;
+    }
+
+    public function findByReference(string $accountRef): ?Account
+    {
+        return $this->manager->createQueryBuilder()
+            ->select('a')
+            ->from(Account::class, 'a')
+            ->where('a.accountRef = :ref')
+            ->setParameter('ref', $accountRef)
+            ->getQuery()
+            ->getOneOrNullResult()
+        ;
+    }
+
     public function findByName(string $name): ?Account
     {
         $qb = $this->createQueryBuilderFromFilter(new AccountFilter());

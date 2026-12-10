@@ -6,12 +6,14 @@ namespace App\Tests\Unit\Security\Application\Account\Register;
 
 use App\Security\Application\Account\Register\RegisterAccountRequest;
 use App\Security\Application\Account\Register\RegisterAccountService;
+use App\Security\Application\Synchronization\ReplicaManagementPolicy;
 use App\Security\Application\UnauthorizedActionException;
 use App\Security\Domain\Model\Account\AccountRegistered;
 use App\Security\Domain\Model\Account\AccountType;
 use App\Security\Infrastructure\Persistence\InMemory\Repository\InMemoryAccountRepository;
 use App\Shared\Domain\Event\DomainEventPublisher;
 use App\Tests\Unit\Security\Application\Account\AccountAuthorizerMother;
+use App\Tests\Unit\Security\Application\Synchronization\ReplicaManagementPolicyMother;
 use App\Tests\Unit\Security\Domain\Model\User\UserMother;
 use App\Tests\Unit\Shared\Domain\Event\SpyDomainEventSubscriber;
 use PHPUnit\Framework\TestCase;
@@ -110,9 +112,19 @@ class RegisterAccountServiceTest extends TestCase
         $this->assertTrue($result);
     }
 
-    private function createSUT(InMemoryAccountRepository $repository): RegisterAccountService
+    public function testInReplicaRegisteringAnAccountIsUnauthorized(): void
     {
-        $authorizer = AccountAuthorizerMother::create();
+        $sut = $this->createSUT(new InMemoryAccountRepository(), ReplicaManagementPolicyMother::replica());
+
+        $this->expectException(UnauthorizedActionException::class);
+
+        $sut(new RegisterAccountRequest('MyAccount', true), UserMother::adminUser());
+    }
+
+    private function createSUT(InMemoryAccountRepository $repository, ?ReplicaManagementPolicy $replicaPolicy = null): RegisterAccountService
+    {
+        $replicaPolicy ??= ReplicaManagementPolicyMother::permissive();
+        $authorizer = AccountAuthorizerMother::create($replicaPolicy);
 
         return new RegisterAccountService($repository, $authorizer);
     }

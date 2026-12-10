@@ -6,6 +6,7 @@ namespace App\Security\Application\User;
 
 use App\Security\Application\AbstractAuthorizer;
 use App\Security\Application\Account\ConsultantSupervisionPolicy;
+use App\Security\Application\Synchronization\ReplicaManagementPolicy;
 use App\Security\Domain\Model\Account\AccountId;
 use App\Security\Domain\Model\User\Role;
 use App\Security\Domain\Model\User\User;
@@ -15,18 +16,27 @@ use App\Shared\Application\CurrentRoles\CurrentRolesProvider;
 
 final class UserAuthorizer extends AbstractAuthorizer
 {
+    private readonly ReplicaManagementPolicy $replicaPolicy;
+
     public function __construct(
         ?CurrentAccountIdProvider $currentAccountIdProvider = null,
         ?CurrentRolesProvider $currentRolesProvider = null,
         ?CurrentImpersonationProvider $currentImpersonationProvider = null,
         ?ConsultantSupervisionPolicy $consultantSupervisionPolicy = null,
         private readonly UserImpersonationPolicy $impersonationPolicy = new UserImpersonationPolicy(),
+        ?ReplicaManagementPolicy $replicaPolicy = null,
     ) {
         parent::__construct($currentAccountIdProvider, $currentRolesProvider, $currentImpersonationProvider, $consultantSupervisionPolicy);
+
+        $this->replicaPolicy = $replicaPolicy ?? new ReplicaManagementPolicy();
     }
 
     protected function canRegister(mixed $subject, User $user): bool
     {
+        if ($this->replicaPolicy->locksUser($subject)) {
+            return false;
+        }
+
         return !$this->isImpersonatingAsConsultant($user) && $this->canList($subject, $user);
     }
 
@@ -60,6 +70,10 @@ final class UserAuthorizer extends AbstractAuthorizer
 
     protected function canRemove(mixed $subject, User $user): bool
     {
+        if ($this->replicaPolicy->locksUser($subject)) {
+            return false;
+        }
+
         return $this->canEdit($subject, $user);
     }
 
@@ -94,6 +108,10 @@ final class UserAuthorizer extends AbstractAuthorizer
 
     public function canChangeRole(User $subject, Role $role, User $user): bool
     {
+        if (in_array($role, $this->replicaPolicy->lockedRolesFor($subject), true)) {
+            return false;
+        }
+
         if ($this->isImpersonatingAsConsultant($user)) {
             return false;
         }

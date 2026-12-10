@@ -4105,6 +4105,22 @@
         <source>Todos los campos están configurados. Pulse Continuar para iniciar la importación.</source>
         <target>All fields are configured. Click Continue to start the import.</target>
       </trans-unit>
+      <trans-unit id="iKGnsK9" resname="Los roles {roles} de este usuario se gestionan en el ERP.">
+        <source>Los roles {roles} de este usuario se gestionan en el ERP.</source>
+        <target>The roles {roles} of this user are managed in the ERP.</target>
+      </trans-unit>
+      <trans-unit id="E1zlFCZ" resname="Roles del ERP">
+        <source>Roles del ERP</source>
+        <target>ERP roles</target>
+      </trans-unit>
+      <trans-unit id="eJvYoxO" resname="Esta plataforma recibe del ERP los usuarios de las cuentas: aquí solo se pueden dar de alta usuarios sin cuenta.">
+        <source>Esta plataforma recibe del ERP los usuarios de las cuentas: aquí solo se pueden dar de alta usuarios sin cuenta.</source>
+        <target>This platform receives the users of the accounts from the ERP: only users without an account can be registered here.</target>
+      </trans-unit>
+      <trans-unit id="LHYddAP" resname="Esta plataforma recibe las cuentas del ERP: el nombre, el estado, el tipo y la consultora solo se pueden cambiar allí.">
+        <source>Esta plataforma recibe las cuentas del ERP: el nombre, el estado, el tipo y la consultora solo se pueden cambiar allí.</source>
+        <target>This platform receives the accounts from the ERP: the name, status, type and consultant can only be changed there.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

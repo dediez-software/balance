@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Security\Application\User\Register;
 
+use App\Security\Application\Synchronization\ReplicaManagementPolicy;
 use App\Security\Application\UnauthorizedActionException;
 use App\Security\Application\User\Register\RegisterUserRequest;
 use App\Security\Application\User\Register\RegisterUserService;
+use App\Security\Domain\Model\Account\AccountId;
 use App\Security\Domain\Model\User\DuplicatedUsernameException;
 use App\Security\Domain\Model\User\InvalidUsernameException;
 use App\Security\Domain\Model\User\UserFilter;
@@ -14,6 +16,7 @@ use App\Security\Domain\Model\User\UserRegistered;
 use App\Security\Infrastructure\Persistence\InMemory\Repository\InMemoryUserRepository;
 use App\Security\Infrastructure\Symfony\Security\Md5PasswordHasher;
 use App\Shared\Domain\Event\DomainEventPublisher;
+use App\Tests\Unit\Security\Application\Synchronization\ReplicaManagementPolicyMother;
 use App\Tests\Unit\Security\Application\User\UserAuthorizerMother;
 use App\Tests\Unit\Security\Domain\Model\User\UserMother;
 use App\Tests\Unit\Shared\Domain\Event\SpyDomainEventSubscriber;
@@ -164,10 +167,29 @@ class RegisterUserServiceTest extends TestCase
         $this->assertTrue($result);
     }
 
-    private function createSUT(InMemoryUserRepository $repository): RegisterUserService
+    public function testInReplicaRegisteringAUserWithAccountIsUnauthorized(): void
+    {
+        $sut = $this->createSUT(new InMemoryUserRepository(), ReplicaManagementPolicyMother::replica());
+
+        $this->expectException(UnauthorizedActionException::class);
+
+        $sut(new RegisterUserRequest('user@dediez.software', 'password', AccountId::generate()), UserMother::adminUser());
+    }
+
+    public function testInReplicaRegisteringAUserWithoutAccountIsAllowed(): void
+    {
+        $repository = new InMemoryUserRepository();
+        $sut = $this->createSUT($repository, ReplicaManagementPolicyMother::replica());
+
+        $response = $sut(new RegisterUserRequest('admin2@dediez.software', 'password'), UserMother::adminUser());
+
+        $this->assertNotNull($repository->find($response->userId));
+    }
+
+    private function createSUT(InMemoryUserRepository $repository, ?ReplicaManagementPolicy $replicaPolicy = null): RegisterUserService
     {
         $passwordHasher = new Md5PasswordHasher();
 
-        return new RegisterUserService($repository, $passwordHasher, UserAuthorizerMother::create());
+        return new RegisterUserService($repository, $passwordHasher, UserAuthorizerMother::create($replicaPolicy));
     }
 }

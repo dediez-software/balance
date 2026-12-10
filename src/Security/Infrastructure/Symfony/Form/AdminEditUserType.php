@@ -23,7 +23,7 @@ class AdminEditUserType extends AbstractType
         $builder
             ->add('roles', RoleType::class, [
                 'label' => new TranslatableMessage('Rol de usuario'),
-                'choices' => Role::casesForAdmins(),
+                'choices' => array_filter(Role::casesForAdmins(), fn(Role $role): bool => !in_array($role, $options['locked_roles'], true)),
                 'required' => false,
                 'multiple' => true,
             ])
@@ -44,6 +44,9 @@ class AdminEditUserType extends AbstractType
     {
         $resolver->setDefaults([
             'data_class' => EditUser::class,
+            'locked_roles' => [],
         ]);
+
+        $resolver->setAllowedTypes('locked_roles', Role::class . '[]');
     }
 }

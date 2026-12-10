@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Security\Infrastructure\UI\Web\User;
 
 use App\Security\Application\Action;
+use App\Security\Application\Synchronization\ReplicaManagementPolicy;
 use App\Security\Application\UnauthorizedActionException;
 use App\Security\Domain\Model\User\Role;
 use App\Security\Domain\Model\User\User;
@@ -32,6 +33,7 @@ class EditController extends AbstractController
         LoggedUser $loggedUser,
         UserRepository $userRepository,
         Request $request,
+        ReplicaManagementPolicy $replicaPolicy,
     ): Response {
         $user = $userRepository->find(new UserId($userId));
 
@@ -43,8 +45,12 @@ class EditController extends AbstractController
 
         $this->denyAccessUnlessGranted(Action::Edit->value, $user);
 
+        $lockedRoles = $replicaPolicy->lockedRolesFor($user);
+
         try {
-            $form = $this->createForm(EditUserType::class, new EditUser($user->roles()));
+            $form = $this->createForm(EditUserType::class, new EditUser($user->roles()), [
+                'locked_roles' => $lockedRoles,
+            ]);
 
             /** @var Role[] $manageableRoles */
             $manageableRoles = array_values($form->get('roles')->getConfig()->getOption('choices'));
@@ -63,6 +69,7 @@ class EditController extends AbstractController
         return $this->render('@security/users/edit.html.twig', [
             'user' => $user,
             'form' => $form->createView(),
+            'lockedRoles' => $lockedRoles,
         ]);
     }
 }

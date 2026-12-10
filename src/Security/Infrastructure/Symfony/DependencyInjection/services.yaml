@@ -96,6 +96,8 @@ services:
         arguments:
             $uploadsDir: '%app.uploads_dir%'
 
+    App\Security\Application\User\Synchronize\SynchronizedRoleCatalog: '@App\Security\Infrastructure\Integration\DefaultSynchronizedRoleCatalog'
+
     App\Security\Domain\Model\SignatureRequest\PdfSigner:
         alias: App\Security\Infrastructure\Pdf\HmacPdfSigner
 

@@ -7,3 +7,11 @@
 {% block top_actions %}
     <twig:TopAction:Return path="{{ path('admin_users') }}" />
 {% endblock %}
+
+{% block content %}
+    {% if synchronized %}
+        <twig:Alert type="info">{{ 'Esta plataforma recibe del ERP los usuarios de las cuentas: aquí solo se pueden dar de alta usuarios sin cuenta.' | trans }}</twig:Alert>
+    {% endif %}
+
+    {{ parent() }}
+{% endblock %}

@@ -15,6 +15,7 @@ use Symfony\Component\Form\Extension\Core\Type\PasswordType;
 use Symfony\Component\Form\Extension\Core\Type\SubmitType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\Translation\TranslatableMessage;
 use Symfony\Component\Validator\Constraints\Regex;
 
@@ -40,10 +41,16 @@ class AdminRegisterUserType extends AbstractType
                 'label' => new TranslatableMessage('Contraseña'),
                 'required' => true,
             ])
-            ->add('account', AccountType::class, [
+        ;
+
+        if ($options['allow_account']) {
+            $builder->add('account', AccountType::class, [
                 'label' => new TranslatableMessage('Cuenta'),
                 'required' => true,
-            ])
+            ]);
+        }
+
+        $builder
             ->add('roles', RoleType::class, [
                 'label' => new TranslatableMessage('Rol de usuario'),
                 'choices' => Role::casesForAdmins(),
@@ -59,5 +66,14 @@ class AdminRegisterUserType extends AbstractType
                 'label' => new TranslatableMessage('Registrar'),
             ])
         ;
+    }
+
+    public function configureOptions(OptionsResolver $resolver): void
+    {
+        $resolver->setDefaults([
+            'allow_account' => true,
+        ]);
+
+        $resolver->setAllowedTypes('allow_account', 'bool');
     }
 }

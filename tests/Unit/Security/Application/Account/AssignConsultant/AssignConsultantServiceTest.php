@@ -7,12 +7,14 @@ namespace App\Tests\Unit\Security\Application\Account\AssignConsultant;
 use App\Security\Application\Account\AssignConsultant\AssignConsultantRequest;
 use App\Security\Application\Account\AssignConsultant\AssignConsultantService;
 use App\Security\Application\Account\ConsultantPolicy;
+use App\Security\Application\Synchronization\ReplicaManagementPolicy;
 use App\Security\Application\UnauthorizedActionException;
 use App\Security\Domain\Model\Account\AccountConsultantChanged;
 use App\Security\Domain\Model\Account\AccountIsNotConsultantException;
 use App\Security\Infrastructure\Persistence\InMemory\Repository\InMemoryAccountRepository;
 use App\Shared\Domain\Event\DomainEventPublisher;
 use App\Tests\Unit\Security\Application\Account\AccountAuthorizerMother;
+use App\Tests\Unit\Security\Application\Synchronization\ReplicaManagementPolicyMother;
 use App\Tests\Unit\Security\Domain\Model\Account\AccountMother;
 use App\Tests\Unit\Security\Domain\Model\User\UserMother;
 use App\Tests\Unit\Shared\Domain\Event\SpyDomainEventSubscriber;
@@ -105,10 +107,26 @@ class AssignConsultantServiceTest extends TestCase
         $this->assertTrue($sut->isHandled(new AssignConsultantRequest($account->id())));
     }
 
-    private function createSUT(InMemoryAccountRepository $repository): AssignConsultantService
+    public function testInReplicaAssigningAConsultantIsUnauthorized(): void
     {
-        $authorizer = AccountAuthorizerMother::create();
+        $repository = new InMemoryAccountRepository();
+        $account = AccountMother::fromName('MyAccount');
+        $consultant = AccountMother::consultantAccount();
+        $repository->add($account);
+        $repository->add($consultant);
 
-        return new AssignConsultantService($repository, $authorizer, new ConsultantPolicy($repository));
+        $sut = $this->createSUT($repository, ReplicaManagementPolicyMother::replica());
+
+        $this->expectException(UnauthorizedActionException::class);
+
+        $sut(new AssignConsultantRequest($account->id(), $consultant->id()), UserMother::adminUser());
+    }
+
+    private function createSUT(InMemoryAccountRepository $repository, ?ReplicaManagementPolicy $replicaPolicy = null): AssignConsultantService
+    {
+        $replicaPolicy ??= ReplicaManagementPolicyMother::permissive();
+        $authorizer = AccountAuthorizerMother::create($replicaPolicy);
+
+        return new AssignConsultantService($repository, $authorizer, new ConsultantPolicy($repository), $replicaPolicy);
     }
 }

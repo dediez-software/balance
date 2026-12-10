@@ -39,6 +39,7 @@ class IntegrationEnvelopeMother
         ?string $causationId = null,
         int $hops = 0,
         array $payload = ['message' => 'hola'],
+        ?string $accountRef = null,
     ): IntegrationEnvelope {
         $id ??= UuidGenerator::v7();
 
@@ -50,7 +51,7 @@ class IntegrationEnvelopeMother
             sequence: $sequence,
             occurredOn: $occurredOn ?? new \DateTimeImmutable('NOW', new \DateTimeZone('UTC')),
             aggregateId: $aggregateId,
-            accountRef: null,
+            accountRef: $accountRef,
             correlationId: $correlationId ?? $id,
             causationId: $causationId,
             hops: $hops,

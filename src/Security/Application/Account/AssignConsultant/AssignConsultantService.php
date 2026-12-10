@@ -7,6 +7,8 @@ namespace App\Security\Application\Account\AssignConsultant;
 use App\Security\Application\Account\AccountAuthorizer;
 use App\Security\Application\Account\ConsultantPolicy;
 use App\Security\Application\Action;
+use App\Security\Application\Synchronization\ReplicaManagementPolicy;
+use App\Security\Application\UnauthorizedActionException;
 use App\Security\Domain\Model\Account\AccountRepository;
 use App\Security\Domain\Model\User\User;
 use App\Shared\Application\CommandBus\Command;
@@ -23,6 +25,7 @@ class AssignConsultantService implements CommandHandler
         private AccountRepository $repository,
         private AccountAuthorizer $authorizer,
         private ConsultantPolicy $consultantPolicy,
+        private ReplicaManagementPolicy $replicaPolicy = new ReplicaManagementPolicy(),
     ) {}
 
     public function __invoke(AssignConsultantRequest $request, User $user): AssignConsultantResponse
@@ -34,6 +37,10 @@ class AssignConsultantService implements CommandHandler
         }
 
         $this->authorizer->denyUnlessCanDoThat($account, Action::Admin, $user);
+
+        if ($this->replicaPolicy->locksAccounts()) {
+            throw new UnauthorizedActionException($account, Action::Admin);
+        }
 
         $this->consultantPolicy->denyUnlessAssignable($request->consultantAccountId);
 

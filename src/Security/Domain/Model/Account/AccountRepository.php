@@ -12,6 +12,10 @@ interface AccountRepository
 
     public function find(AccountId $accountId): ?Account;
 
+    public function findIncludingRemoved(AccountId $accountId): ?Account;
+
+    public function findByReference(string $accountRef): ?Account;
+
     public function findByName(string $name): ?Account;
 
     /** @return list<Account> */

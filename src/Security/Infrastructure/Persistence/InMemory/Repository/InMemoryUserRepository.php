@@ -55,6 +55,22 @@ class InMemoryUserRepository implements UserRepository
         ;
     }
 
+    public function findIncludingRemoved(UserId $userId): ?User
+    {
+        return $this->users[(string) $userId] ?? null;
+    }
+
+    public function findByReference(string $userRef): ?User
+    {
+        foreach ($this->users as $user) {
+            if ($user->userRef() === $userRef) {
+                return $user;
+            }
+        }
+
+        return null;
+    }
+
     public function findByUsername(string $username): ?User
     {
         if (0 === count($this->users)) {

@@ -7,6 +7,8 @@ namespace App\Security\Application\Account\Update;
 use App\Security\Application\Account\AccountAuthorizer;
 use App\Security\Application\Account\ConsultantPolicy;
 use App\Security\Application\Action;
+use App\Security\Application\Synchronization\ReplicaManagementPolicy;
+use App\Security\Application\UnauthorizedActionException;
 use App\Security\Domain\Model\Account\Account;
 use App\Security\Domain\Model\Account\AccountId;
 use App\Security\Domain\Model\Account\AccountRepository;
@@ -25,6 +27,7 @@ class UpdateAccountService implements CommandHandler
         private AccountRepository $repository,
         private AccountAuthorizer $authorizer,
         private ConsultantPolicy $consultantPolicy,
+        private ReplicaManagementPolicy $replicaPolicy = new ReplicaManagementPolicy(),
     ) {}
 
     public function __invoke(UpdateAccountRequest $request, User $user): UpdateAccountResponse
@@ -36,6 +39,10 @@ class UpdateAccountService implements CommandHandler
         }
 
         $this->authorizer->denyUnlessCanDoThat($account, Action::Edit, $user);
+
+        if ($this->replicaPolicy->locksAccounts() && $this->changesSynchronizedData($account, $request)) {
+            throw new UnauthorizedActionException($account, Action::Edit);
+        }
 
         $apiTokensChanged = $request->apiTokensEnabled !== $account->allowsApiTokens();
 
@@ -98,6 +105,14 @@ class UpdateAccountService implements CommandHandler
         $this->consultantPolicy->denyUnlessAssignable($request->consultantAccountId);
 
         $account->changeConsultant($request->consultantAccountId);
+    }
+
+    private function changesSynchronizedData(Account $account, UpdateAccountRequest $request): bool
+    {
+        return $request->name !== $account->name()
+            || $request->active !== $account->isActive()
+            || $request->type !== $account->type()
+            || !$this->sameConsultant($request->consultantAccountId, $account->consultantAccountId());
     }
 
     private function sameConsultant(?AccountId $requested, ?AccountId $current): bool
