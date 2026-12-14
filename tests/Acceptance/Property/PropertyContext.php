@@ -23,6 +23,7 @@ use App\Property\Domain\Model\Property\PropertyRepository;
 use App\Property\Domain\Model\Property\PropertyType;
 use App\Security\Domain\Model\Account\AccountId;
 use App\Security\Domain\Model\Account\AccountRepository;
+use App\Security\Domain\Model\User\UserId;
 use App\Tests\Acceptance\Shared\AcceptanceClient;
 use App\Tests\Unit\Property\Domain\Model\Brand\BrandMother;
 use App\Tests\Unit\Property\Domain\Model\Category\CategoryMother;
@@ -272,6 +273,18 @@ final readonly class PropertyContext implements Context
         $this->getCompanyRepository()->add($company);
     }
 
+    #[Given('property :property is managed by user :user')]
+    public function propertyIsManagedByUser(string $property, string $user): void
+    {
+        $property = $this->getPropertyRepository()->find(new PropertyId($property));
+
+        assert(null !== $property);
+
+        $property->assignManager(new UserId($user));
+
+        $this->getPropertyRepository()->add($property);
+    }
+
     #[Given('property :property has company :company assigned')]
     public function propertyHasCompanyAssigned(string $property, string $company): void
     {
@@ -322,6 +335,15 @@ final readonly class PropertyContext implements Context
         Assert::assertNotNull($property);
         Assert::assertSame((int) $employees, $property->numberOfEmployees());
         Assert::assertSame((int) $clients, $property->dailyClients());
+    }
+
+    #[Then('property :id should be managed by users :users')]
+    public function propertyShouldBeManagedByUsers(string $id, string $users): void
+    {
+        $property = $this->getPropertyRepository()->find(new PropertyId($id));
+
+        Assert::assertNotNull($property);
+        Assert::assertSame($users, implode(',', $property->managerIds()));
     }
 
     #[Then('property :id should not have a company')]

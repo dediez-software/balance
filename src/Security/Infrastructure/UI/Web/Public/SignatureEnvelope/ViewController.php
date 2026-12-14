@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Security\Infrastructure\UI\Web\Public\SignatureEnvelope;
 
+use App\Security\Application\Signature\AcceptanceTextProvider;
 use App\Security\Application\SignatureEnvelope\SendOtp\SendEnvelopeOtpRequest;
 use App\Security\Application\SignatureEnvelope\SendOtp\SendEnvelopeOtpService;
 use App\Security\Application\SignatureEnvelope\View\ViewSignatureEnvelopeRequest;
@@ -28,6 +29,7 @@ class ViewController extends AbstractController
         string $token,
         ViewSignatureEnvelopeService $viewSignatureEnvelope,
         SendEnvelopeOtpService $sendOtp,
+        AcceptanceTextProvider $acceptanceTextProvider,
         Request $request,
     ): Response {
         $limiter = $this->signatureTokenLimiter->create($request->getClientIp() ?? 'unknown');
@@ -82,6 +84,7 @@ class ViewController extends AbstractController
             'envelope' => $response->envelope,
             'signer' => $response->signer,
             'token' => $token,
+            'acceptanceText' => $acceptanceTextProvider->current(),
         ], $httpResponse);
     }
 }

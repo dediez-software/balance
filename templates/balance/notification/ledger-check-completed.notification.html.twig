@@ -1,5 +1,5 @@
 <p>
-    {% trans with {'{findings}': findingsCount, '{contributions}': checkedContributions} -%}
+    {% trans with {'{findings}': (findingsCount ~ '') | e, '{contributions}': (checkedContributions ~ '') | e} -%}
         La revisión automática del libro mayor ha encontrado {findings} incidencia(s) sobre {contributions} aportación(es) revisadas.
     {%- endtrans %}
 </p>

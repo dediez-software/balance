@@ -13,7 +13,9 @@ use App\Property\Domain\Model\Property\PropertyId;
 use App\Property\Domain\Model\Property\PropertyRepository;
 use App\Security\Application\Account\DistributorPolicy;
 use App\Security\Application\Action;
+use App\Security\Application\UnauthorizedActionException;
 use App\Security\Domain\Model\User\User;
+use App\Security\Domain\Model\User\UserId;
 
 class ListDistributorPropertiesService
 {
@@ -26,10 +28,16 @@ class ListDistributorPropertiesService
 
     public function __invoke(ListDistributorPropertiesRequest $request, User $user): ListDistributorPropertiesResponse
     {
-        $this->authorizer->denyUnlessCanDoThat(new Property(
+        $subject = new Property(
             id: PropertyId::generate(),
             accountId: $request->distributorAccountId,
-        ), Action::List, $user);
+        );
+
+        $this->authorizer->denyUnlessCanDoThat($subject, Action::List, $user);
+
+        if ($this->authorizer->restrictedManagerId($user) instanceof UserId) {
+            throw new UnauthorizedActionException($subject, Action::List);
+        }
 
         if (!$this->distributorPolicy->isActiveDistributor($request->distributorAccountId)) {
             throw new AccountIsNotDistributorException($request->distributorAccountId);

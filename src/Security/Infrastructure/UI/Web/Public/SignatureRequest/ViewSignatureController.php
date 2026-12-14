@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Security\Infrastructure\UI\Web\Public\SignatureRequest;
 
+use App\Security\Application\Signature\AcceptanceTextProvider;
 use App\Security\Application\SignatureRequest\RecordView\RecordSignatureViewRequest;
 use App\Security\Application\SignatureRequest\RecordView\RecordSignatureViewService;
 use App\Security\Application\SignatureRequest\SendOtp\SendOtpRequest;
@@ -27,6 +28,7 @@ class ViewSignatureController extends AbstractController
         string $token,
         RecordSignatureViewService $recordView,
         SendOtpService $sendOtp,
+        AcceptanceTextProvider $acceptanceTextProvider,
         Request $request,
     ): Response {
         $limiter = $this->signatureTokenLimiter->create($request->getClientIp() ?? 'unknown');
@@ -82,6 +84,7 @@ class ViewSignatureController extends AbstractController
         return $this->render('@security/public/sign/view.html.twig', [
             'signatureRequest' => $response->signatureRequest,
             'token' => $token,
+            'acceptanceText' => $acceptanceTextProvider->current(),
         ], $httpResponse);
     }
 }

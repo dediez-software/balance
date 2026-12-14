@@ -34,17 +34,17 @@ Feature:
         When I am logged as "admin@dediez.software"
         When I go to "/es/admin/events"
         Then the response status should be 200
-        Then I see a text "Fotos"
-        Then I do not see a text "/injected-image"
+        Then I see a text "&lt;img src=&#039;/injected-image&#039;&gt;Fotos"
+        Then I do not see a text "<img src='/injected-image'>"
 
-    Scenario: Inline formatting in the name of a folder is kept without its attributes in the events log
+    Scenario: Inline formatting in the name of a folder is shown as text in the events log
         Given user "admin@dediez.software" with role "ROLE_ADMIN" exists
         Given user with id "aaaaaaaa-0000-0000-0000-000000000011" has registered folder "<b class='x'>Fotos</b>"
         When I am logged as "admin@dediez.software"
         When I go to "/es/admin/events"
         Then the response status should be 200
-        Then I see a text "<b>Fotos</b>"
-        Then I do not see a text "class='x'"
+        Then I see a text "&lt;b class=&#039;x&#039;&gt;Fotos&lt;/b&gt;"
+        Then I do not see a text "<b>Fotos</b>"
         Then I do not see a text "<b class="
 
     Scenario: A removed user is shown struck through in the events log
@@ -74,7 +74,7 @@ Feature:
         Then I do not see a text "Asistente IA</span>"
         Then I do not see a text "Eliminado el usuario"
 
-    Scenario: A failed login with HTML in the username is sanitized in the events log
+    Scenario: A failed API login with HTML in the username is shown as text in the events log
         Given user "admin@dediez.software" with role "ROLE_ADMIN" exists
         When I send a POST request to "/api/login" with body:
         """
@@ -88,15 +88,39 @@ Feature:
         When I go to "/es/admin/events"
         Then the response status should be 200
         Then I do not see a text "<script>alert(1)"
-        Then I do not see a text "onerror"
-        Then I see a text "<b>xss</b>"
+        Then I do not see a text "<img src=x"
+        Then I do not see a text "<b>xss</b>"
+        Then I see a text "&lt;script&gt;alert(1)&lt;/script&gt;&lt;img src=x onerror=alert(2)&gt;&lt;b&gt;xss&lt;/b&gt;"
 
-    Scenario: A folder name with HTML is sanitized in the events log
+    Scenario: A folder name with HTML is shown as text in the events log
         Given user "admin@dediez.software" with role "ROLE_ADMIN" exists
         Given user with id "aaaaaaaa-0000-0000-0000-000000000009" has registered folder "<script>alert(1)</script><b>carpeta</b>"
         When I am logged as "admin@dediez.software"
         When I go to "/es/admin/events"
         Then the response status should be 200
         Then I do not see a text "<script>alert(1)"
-        Then I do not see a text "onerror"
-        Then I see a text "<b>carpeta</b>"
+        Then I do not see a text "<b>carpeta</b>"
+        Then I see a text "&lt;script&gt;alert(1)&lt;/script&gt;&lt;b&gt;carpeta&lt;/b&gt;"
+
+    Scenario: The name of an uploaded file with HTML is shown as text in the events log
+        Given user "admin@dediez.software" with role "ROLE_ADMIN" exists
+        Given user "user@dediez.software" with role "ROLE_USER" exists
+        When I am logged as "user@dediez.software"
+        When I go to "/es/library/media/upload"
+        When I submit the upload form with file "picture.png" named "<img src=x onerror=alert(1)>"
+        When I am logged as "admin@dediez.software"
+        When I go to "/es/admin/events"
+        Then the response status should be 200
+        Then I see a text "Subido el archivo &lt;img src=x onerror=alert(1)&gt;"
+        Then I do not see a text "<img src=x onerror=alert(1)>"
+
+    Scenario: The identifier of a failed login with HTML is shown as text in the events log
+        Given user "admin@dediez.software" with role "ROLE_ADMIN" exists
+        Given my remember me cookie identifies "<img src=x onerror=alert(1)>"
+        When I go to "/es/recover-password"
+        Then the response status should be 200
+        When I am logged as "admin@dediez.software"
+        When I go to "/es/admin/events"
+        Then the response status should be 200
+        Then I see a text "Intento fallido de login con el usuario &lt;img src=x onerror=alert(1)&gt;"
+        Then I do not see a text "<img src=x onerror=alert(1)>"

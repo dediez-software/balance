@@ -1,4 +1,4 @@
 {% trans with {
-    '{id}': event.refrigerantGasId,
+    '{id}': event.refrigerantGasId | e,
     '{user}': element.userId | user_name
 } %}Se ha eliminado el gas refrigerante {id} por el usuario {user}{% endtrans %}

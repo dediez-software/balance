@@ -5,15 +5,18 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Security\Domain\Model\Account;
 
 use App\Security\Domain\Model\Account\Account;
+use App\Security\Domain\Model\Account\AccountAlreadyLinkedException;
 use App\Security\Domain\Model\Account\AccountConsultantChanged;
 use App\Security\Domain\Model\Account\AccountConsultantStatusChanged;
 use App\Security\Domain\Model\Account\AccountDistributorStatusChanged;
 use App\Security\Domain\Model\Account\AccountFeatures;
 use App\Security\Domain\Model\Account\AccountFeaturesChanged;
 use App\Security\Domain\Model\Account\AccountId;
+use App\Security\Domain\Model\Account\AccountReferenceLinked;
 use App\Security\Domain\Model\Account\AccountRegistered;
 use App\Security\Domain\Model\Account\AccountReportPermissions;
 use App\Security\Domain\Model\Account\AccountReportPermissionsChanged;
+use App\Security\Domain\Model\Account\AccountRestored;
 use App\Security\Domain\Model\Account\AccountType;
 use App\Security\Domain\Model\Account\ConsultantCannotHaveConsultantException;
 use App\Security\Domain\Model\Account\MultipleAccountTypesException;
@@ -408,5 +411,67 @@ class AccountTest extends TestCase
         $this->assertNotNull($account->consultantAccountId());
         $this->assertTrue($consultant->id()->equals($account->consultantAccountId()));
         $this->assertTrue($account->isDistributor());
+    }
+
+    public function testLinkReferencePublishesEvent(): void
+    {
+        $account = AccountMother::fromName('MyAccount');
+
+        $account->linkReference('erp-account-1');
+
+        $lastEvent = $this->spySubscriber->lastEvent();
+
+        $this->assertInstanceOf(AccountReferenceLinked::class, $lastEvent);
+        $this->assertSame('erp-account-1', $lastEvent->accountRef());
+        $this->assertSame('erp-account-1', $account->accountRef());
+    }
+
+    public function testLinkReferenceWithTheSameReferencePublishesNothing(): void
+    {
+        $account = AccountMother::linkedTo('MyAccount', 'erp-account-1');
+        $eventsBefore = count($this->spySubscriber->events());
+
+        $account->linkReference('erp-account-1');
+
+        $this->assertCount($eventsBefore, $this->spySubscriber->events());
+    }
+
+    public function testLinkReferenceWithAnotherReferenceThrows(): void
+    {
+        $account = AccountMother::linkedTo('MyAccount', 'erp-account-1');
+
+        $this->expectException(AccountAlreadyLinkedException::class);
+
+        $account->linkReference('erp-account-2');
+    }
+
+    public function testLinkReferenceWithAnEmptyReferenceThrows(): void
+    {
+        $account = AccountMother::fromName('MyAccount');
+
+        $this->expectException(\InvalidArgumentException::class);
+
+        $account->linkReference('  ');
+    }
+
+    public function testRestoreRemovedAccountPublishesEvent(): void
+    {
+        $account = AccountMother::removedLinkedTo('MyAccount', 'erp-account-1');
+
+        $account->restore();
+
+        $this->assertInstanceOf(AccountRestored::class, $this->spySubscriber->lastEvent());
+        $this->assertFalse($account->isRemoved());
+        $this->assertNull($account->removedAt());
+    }
+
+    public function testRestoreNotRemovedAccountPublishesNothing(): void
+    {
+        $account = AccountMother::fromName('MyAccount');
+        $eventsBefore = count($this->spySubscriber->events());
+
+        $account->restore();
+
+        $this->assertCount($eventsBefore, $this->spySubscriber->events());
     }
 }

@@ -8,10 +8,10 @@ use App\Security\Domain\Model\User\UserId;
 
 final class AssistantUsageRowBuilder
 {
-    /** @var array<string, array{day: \DateTimeImmutable, userId: ?UserId, model: ?string, messages: int, inputTokens: int, outputTokens: int, cost: float}> */
+    /** @var array<string, array{day: \DateTimeImmutable, userId: ?UserId, model: ?string, sources: array<string, true>, inputTokens: int, outputTokens: int, cost: float}> */
     private array $groups = [];
 
-    public function add(\DateTimeImmutable $at, ?UserId $userId, ?string $model, int $inputTokens, int $outputTokens, string $costUsd): void
+    public function add(string $sourceId, \DateTimeImmutable $at, ?UserId $userId, ?string $model, int $inputTokens, int $outputTokens, string $costUsd): void
     {
         $cost = (float) $costUsd;
 
@@ -22,8 +22,8 @@ final class AssistantUsageRowBuilder
         $day = $at->setTime(0, 0);
         $key = sprintf('%s|%s|%s', $day->format('Y-m-d'), (string) $userId, (string) $model);
 
-        $group = $this->groups[$key] ?? ['day' => $day, 'userId' => $userId, 'model' => $model, 'messages' => 0, 'inputTokens' => 0, 'outputTokens' => 0, 'cost' => 0.0];
-        ++$group['messages'];
+        $group = $this->groups[$key] ?? ['day' => $day, 'userId' => $userId, 'model' => $model, 'sources' => [], 'inputTokens' => 0, 'outputTokens' => 0, 'cost' => 0.0];
+        $group['sources'][$sourceId] = true;
         $group['inputTokens'] += $inputTokens;
         $group['outputTokens'] += $outputTokens;
         $group['cost'] += $cost;
@@ -38,7 +38,7 @@ final class AssistantUsageRowBuilder
                 $group['day'],
                 $group['userId'],
                 $group['model'],
-                $group['messages'],
+                count($group['sources']),
                 $group['inputTokens'],
                 $group['outputTokens'],
                 AssistantUsage::formatCost($group['cost']),

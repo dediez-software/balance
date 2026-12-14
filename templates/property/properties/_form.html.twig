@@ -7,6 +7,15 @@
             {{ form_row(form.companyId) }}
         </div>
     {% endif %}
+    {% if form.managerIds is defined %}
+        <div class="col-12">
+            {% if form.managerIds.vars.choices is empty %}
+                <twig:Alert type="info">{{ 'No hay usuarios en la cuenta que puedan ser gestores' | trans }}</twig:Alert>
+            {% endif %}
+
+            {{ form_row(form.managerIds) }}
+        </div>
+    {% endif %}
     <div class="col-12">
         {{ form_row(form.operatingRegime) }}
     </div>

@@ -10,6 +10,10 @@
             <generator strategy="NONE" />
         </id>
 
+        <unique-constraints>
+            <unique-constraint name="UNIQ_user_user_ref" columns="user_ref"/>
+        </unique-constraints>
+
         <embedded name="recoverToken" class="App\Security\Domain\Model\User\RecoverToken" use-column-prefix="true" column-prefix="recover_" />
         <embedded name="twoFactorChallenge" class="App\Security\Domain\Model\User\TwoFactorChallenge" use-column-prefix="true" column-prefix="two_factor_" />
 
@@ -25,6 +29,7 @@
         <field name="twoFactorMethod" type="two_factor_method" column="two_factor_method" length="16" nullable="true"/>
         <field name="totpSecret" type="string" length="255" column="two_factor_totp_secret" nullable="true"/>
         <field name="pendingTotpSecret" type="string" length="255" column="two_factor_pending_totp_secret" nullable="true"/>
+        <field name="userRef" type="string" length="64" column="user_ref" nullable="true"/>
 
         <many-to-one field="account" target-entity="App\Security\Domain\Model\Account\Account">
             <cascade><cascade-remove /></cascade>

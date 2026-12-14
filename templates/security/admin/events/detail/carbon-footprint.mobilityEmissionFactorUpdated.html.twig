@@ -1,5 +1,5 @@
 {% trans with {
-    '{year}': event.emissionFactor.year ~ '',
-    '{mobility}': event.mobilityId,
+    '{year}': (event.emissionFactor.year ~ '') | e,
+    '{mobility}': event.mobilityId | e,
     '{user}': element.userId | user_name
 } %}Se ha actualizado el factor de emisión del año {year} de la movilidad {mobility} por el usuario {user}{% endtrans %}

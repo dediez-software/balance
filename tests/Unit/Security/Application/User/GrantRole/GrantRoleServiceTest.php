@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Security\Application\User\GrantRole;
 
+use App\Security\Application\Synchronization\ReplicaManagementPolicy;
 use App\Security\Application\UnauthorizedActionException;
 use App\Security\Application\User\GrantRole\GrantRoleRequest;
 use App\Security\Application\User\GrantRole\GrantRoleService;
+use App\Security\Domain\Model\Account\AccountId;
 use App\Security\Domain\Model\User\Role;
 use App\Security\Domain\Model\User\RoleGranted;
 use App\Security\Infrastructure\Persistence\InMemory\Repository\InMemoryUserRepository;
 use App\Shared\Domain\Event\DomainEventPublisher;
+use App\Tests\Unit\Security\Application\Synchronization\ReplicaManagementPolicyMother;
 use App\Tests\Unit\Security\Application\User\UserAuthorizerMother;
 use App\Tests\Unit\Security\Domain\Model\Account\AccountMother;
 use App\Tests\Unit\Security\Domain\Model\User\UserMother;
@@ -203,9 +206,20 @@ class GrantRoleServiceTest extends TestCase
         $this->assertTrue($result);
     }
 
-    private function createSUT(InMemoryUserRepository $repository): GrantRoleService
+    public function testInReplicaGrantingACatalogRoleToAUserWithAccountIsUnauthorized(): void
     {
-        $authorizer = UserAuthorizerMother::create();
+        $repository = new InMemoryUserRepository();
+        $user = UserMother::fromUsernameAndRoleAndAccount('user@dediez.software', Role::User, AccountId::generate());
+        $repository->add($user);
+
+        $this->expectException(UnauthorizedActionException::class);
+
+        $this->createSUT($repository, ReplicaManagementPolicyMother::replica())(new GrantRoleRequest($user->id(), Role::Owner), UserMother::superAdminUser());
+    }
+
+    private function createSUT(InMemoryUserRepository $repository, ?ReplicaManagementPolicy $replicaPolicy = null): GrantRoleService
+    {
+        $authorizer = UserAuthorizerMother::create($replicaPolicy);
 
         return new GrantRoleService($repository, $authorizer);
     }

@@ -11,6 +11,7 @@ use App\Security\Domain\Model\Account\Account;
 use App\Security\Domain\Model\User\Role;
 use App\Security\Domain\Model\User\User;
 use App\Security\Infrastructure\Persistence\InMemory\Repository\InMemoryAccountRepository;
+use App\Tests\Unit\Security\Application\Synchronization\ReplicaManagementPolicyMother;
 use App\Tests\Unit\Security\Domain\Model\Account\AccountMother;
 use App\Tests\Unit\Security\Domain\Model\User\UserMother;
 use PHPUnit\Framework\TestCase;
@@ -196,6 +197,27 @@ class AccountAuthorizerTest extends TestCase
     private function buildSubject(): Account
     {
         return AccountMother::registeredAccount();
+    }
+
+    public function testAdminCannotRegisterNorRemoveAccountsInReplicaButCanEdit(): void
+    {
+        $sut = AccountAuthorizerMother::create(ReplicaManagementPolicyMother::replica());
+        $account = AccountMother::registeredAccount();
+        $admin = UserMother::adminUser();
+
+        $this->assertFalse($sut->canDoThat($account, Action::Register, $admin));
+        $this->assertFalse($sut->canDoThat($account, Action::Remove, $admin));
+        $this->assertTrue($sut->canDoThat($account, Action::Edit, $admin));
+    }
+
+    public function testAdminCanRegisterAndRemoveAccountsInReplicaWhileProcessingAnIncomingEvent(): void
+    {
+        $sut = AccountAuthorizerMother::create(ReplicaManagementPolicyMother::replica(processing: true));
+        $account = AccountMother::registeredAccount();
+        $admin = UserMother::adminUser();
+
+        $this->assertTrue($sut->canDoThat($account, Action::Register, $admin));
+        $this->assertTrue($sut->canDoThat($account, Action::Remove, $admin));
     }
 
     private function createSUT(Account ...$accounts): AccountAuthorizer

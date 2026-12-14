@@ -1,9 +1,9 @@
 {% if event.parentId %}
     {% trans with {
-        '{name}': event.name
+        '{name}': event.name | e
     } %}Creada la subcarpeta {name}{% endtrans %}
 {% else %}
     {% trans with {
-        '{name}': event.name
+        '{name}': event.name | e
     } %}Creada la carpeta {name}{% endtrans %}
 {% endif %}

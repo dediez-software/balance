@@ -1,5 +1,5 @@
 {% trans with {
-    '{country}': event.name,
-    '{iso}': event.iso,
+    '{country}': event.name | e,
+    '{iso}': event.iso | e,
     '{user}': element.userId | user_name
 } %}Se ha registrado el país {country} ({iso}) por el usuario {user}{% endtrans %}

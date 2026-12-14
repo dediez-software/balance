@@ -1,13 +1,13 @@
 <h3>{% trans -%}Nueva solicitud de créditos de CO2{%- endtrans -%}</h3>
 <p>
     {% trans with {
-        '{project}': projectName,
-        '{tonnes}': requestedTonnes
+        '{project}': projectName | e,
+        '{tonnes}': (requestedTonnes ~ '') | e
     } -%}
         Se ha solicitado la compra de {tonnes} toneladas de CO2 para el proyecto {project}. Puede validarla desde el panel de administración.
     {%- endtrans %}
     {% if projectMitecoId %}
-        {% trans with {'{mitecoId}': projectMitecoId} -%}(Registro Miteco {mitecoId}){%- endtrans %}
+        {% trans with {'{mitecoId}': projectMitecoId | e} -%}(Registro Miteco {mitecoId}){%- endtrans %}
     {% endif %}
 </p>
 {% if requestedTotal is defined and requestedTotal is not null %}

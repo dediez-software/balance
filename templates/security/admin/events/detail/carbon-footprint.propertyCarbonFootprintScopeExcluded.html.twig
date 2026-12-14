@@ -1,16 +1,16 @@
 {% if event.comment is not empty %}
     {% trans with {
         '{user}': element.userId | user_name,
-        '{scope}': event.scope.value | trans({}, 'scope'),
-        '{footprint}': event.propertyCarbonFootprintId ~ '',
-        '{reason}': event.reason.value | trans({}, 'exclusionReason'),
+        '{scope}': event.scope.value | trans({}, 'scope') | e,
+        '{footprint}': (event.propertyCarbonFootprintId ~ '') | e,
+        '{reason}': event.reason.value | trans({}, 'exclusionReason') | e,
         '{comment}': event.comment | e
     } %}{user} ha excluido el {scope} completo de la huella {footprint}: {reason} ({comment}){% endtrans %}
 {% else %}
     {% trans with {
         '{user}': element.userId | user_name,
-        '{scope}': event.scope.value | trans({}, 'scope'),
-        '{footprint}': event.propertyCarbonFootprintId ~ '',
-        '{reason}': event.reason.value | trans({}, 'exclusionReason')
+        '{scope}': event.scope.value | trans({}, 'scope') | e,
+        '{footprint}': (event.propertyCarbonFootprintId ~ '') | e,
+        '{reason}': event.reason.value | trans({}, 'exclusionReason') | e
     } %}{user} ha excluido el {scope} completo de la huella {footprint}: {reason}{% endtrans %}
 {% endif %}

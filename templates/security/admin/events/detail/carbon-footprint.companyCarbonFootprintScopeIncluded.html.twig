@@ -1,5 +1,5 @@
 {% trans with {
     '{user}': element.userId | user_name,
-    '{scope}': event.scope.value | trans({}, 'scope'),
-    '{footprint}': event.companyCarbonFootprintId ~ ''
+    '{scope}': event.scope.value | trans({}, 'scope') | e,
+    '{footprint}': (event.companyCarbonFootprintId ~ '') | e
 } %}{user} ha vuelto a incluir el {scope} de la huella {footprint}{% endtrans %}

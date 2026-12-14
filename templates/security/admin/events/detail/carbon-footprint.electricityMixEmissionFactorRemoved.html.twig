@@ -1,5 +1,5 @@
 {% trans with {
-    '{id}': event.electricityMixId,
-    '{year}': event.year ~ '',
+    '{id}': event.electricityMixId | e,
+    '{year}': (event.year ~ '') | e,
     '{user}': element.userId | user_name
 } %}Se ha eliminado el factor de emisión del año {year} del mix eléctrico {id} por el usuario {user}{% endtrans %}

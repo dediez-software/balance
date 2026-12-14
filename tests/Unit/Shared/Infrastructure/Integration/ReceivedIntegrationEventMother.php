@@ -19,6 +19,7 @@ class ReceivedIntegrationEventMother
         return IntegrationEnvelopeMother::from(payload: $payload)->toReceivedEvent();
     }
 
+    /** @param array<string, mixed> $payload */
     public static function from(
         ?string $id = null,
         string $type = 'platform.pinged',
@@ -28,6 +29,8 @@ class ReceivedIntegrationEventMother
         ?string $aggregateId = null,
         ?string $correlationId = null,
         int $hops = 0,
+        ?string $accountRef = null,
+        array $payload = ['message' => 'hola'],
     ): ReceivedIntegrationEvent {
         return IntegrationEnvelopeMother::from(
             id: $id,
@@ -38,6 +41,8 @@ class ReceivedIntegrationEventMother
             aggregateId: $aggregateId,
             correlationId: $correlationId,
             hops: $hops,
+            payload: $payload,
+            accountRef: $accountRef,
         )->toReceivedEvent();
     }
 }

@@ -9,7 +9,7 @@
         <legend class="h6 fw-semibold mb-1">{{ question.text ?? answer.text }}</legend>
         <p class="materiality-answer__meta mb-1">
             <span class="badge bg-light text-dark">{{ answer.criterion.value | trans({}, 'materialityCriterionType') }}</span>
-            <span class="badge bg-light text-dark">{% trans with {'{weight}': answer.weight} %}Peso {weight}{% endtrans %}</span>
+            <span class="badge bg-light text-dark">{% trans with {'{weight}': (answer.weight ~ '') | e} %}Peso {weight}{% endtrans %}</span>
         </p>
         {% if help is not empty %}
             <div class="materiality-answer__help text-muted">{{ help | md_to_html }}</div>
@@ -29,7 +29,7 @@
                 </div>
             {% endfor %}
             {% if answer.isInherited and inheritedFromYear is not null %}
-                <span class="text-muted ms-1" data-inherited data-bs-toggle="tooltip" title="{% trans with {'{year}': inheritedFromYear ~ ''} %}Heredada de la evaluación de {year}{% endtrans %}">
+                <span class="text-muted ms-1" data-inherited data-bs-toggle="tooltip" title="{% trans with {'{year}': (inheritedFromYear ~ '') | e} %}Heredada de la evaluación de {year}{% endtrans %}">
                     <twig:Icon name="solar:history-line-duotone" size="md" />
                 </span>
             {% endif %}

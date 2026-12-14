@@ -1,4 +1,4 @@
 {% trans with {
-    '{merchandisingItem}': event.name,
+    '{merchandisingItem}': event.name | e,
     '{user}': element.userId | user_name
 } %}Se ha registrado el artículo de merchandising "{merchandisingItem}" por el usuario {user}{% endtrans %}

@@ -1,4 +1,4 @@
 {% trans with {
-    '{footprint}': event.companyCarbonFootprintId,
+    '{footprint}': event.companyCarbonFootprintId | e,
     '{user}': element.userId | user_name
 } %}Se ha iniciado el plan de mitigación de la huella de carbono {footprint} por el usuario {user}{% endtrans %}

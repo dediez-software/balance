@@ -1,6 +1,6 @@
 {% trans with {
-    '{year}': event.year ~ '',
-    '{carbonFootprintId}': event.carbonFootprintId,
+    '{year}': (event.year ~ '') | e,
+    '{carbonFootprintId}': event.carbonFootprintId | e,
     '{user}': element.userId | user_name
 } %}Se ha completado la evaluación de materialidad {year} de la huella {carbonFootprintId} por el usuario {user}{% endtrans %}
 {% set verdicts = event.scores | filter(score => score.verdict is not null) %}
@@ -10,9 +10,9 @@
             <li>
                 {% trans with {
                     '{topic}': (((score.topicId | materiality_topic_name).name ?? score.topicId) ~ '') | e,
-                    '{verdict}': score.verdict | trans({}, 'materialityVerdictType'),
+                    '{verdict}': score.verdict | trans({}, 'materialityVerdictType') | e,
                     '{score}': score.scorePercent | number_format(2, ',', '.'),
-                    '{threshold}': score.thresholdPercent
+                    '{threshold}': (score.thresholdPercent ~ '') | e
                 } %}{topic}: {verdict} (relevancia {score} %, umbral {threshold} %){% endtrans %}
             </li>
         {% endfor %}

@@ -1,4 +1,4 @@
 {% trans with {
     '{user}': event.userId | user_name,
-    '{id}': event.payload.signatureRequestId
+    '{id}': event.payload.signatureRequestId | e
 } %}Solicitud de firma {id} eliminada por {user}{% endtrans %}

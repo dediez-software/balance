@@ -1,18 +1,18 @@
 {% if event.comment is not empty %}
     {% trans with {
         '{user}': element.userId | user_name,
-        '{source}': event.source.value | trans({}, 'source'),
-        '{scope}': event.scope.value | trans({}, 'scope'),
-        '{footprint}': event.companyCarbonFootprintId ~ '',
-        '{reason}': event.reason.value | trans({}, 'exclusionReason'),
+        '{source}': event.source.value | trans({}, 'source') | e,
+        '{scope}': event.scope.value | trans({}, 'scope') | e,
+        '{footprint}': (event.companyCarbonFootprintId ~ '') | e,
+        '{reason}': event.reason.value | trans({}, 'exclusionReason') | e,
         '{comment}': event.comment | e
     } %}{user} ha excluido la fuente {source} del {scope} de la huella {footprint}: {reason} ({comment}){% endtrans %}
 {% else %}
     {% trans with {
         '{user}': element.userId | user_name,
-        '{source}': event.source.value | trans({}, 'source'),
-        '{scope}': event.scope.value | trans({}, 'scope'),
-        '{footprint}': event.companyCarbonFootprintId ~ '',
-        '{reason}': event.reason.value | trans({}, 'exclusionReason')
+        '{source}': event.source.value | trans({}, 'source') | e,
+        '{scope}': event.scope.value | trans({}, 'scope') | e,
+        '{footprint}': (event.companyCarbonFootprintId ~ '') | e,
+        '{reason}': event.reason.value | trans({}, 'exclusionReason') | e
     } %}{user} ha excluido la fuente {source} del {scope} de la huella {footprint}: {reason}{% endtrans %}
 {% endif %}

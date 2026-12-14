@@ -1,4 +1,4 @@
 {% trans with {
-    '{name}': event.countryId | country_name,
+    '{name}': event.countryId | country_name | e,
     '{user}': element.userId | user_name
 } %}Se ha actualizado el mix eléctrico "{name}" por el usuario {user}{% endtrans %}

@@ -10,6 +10,10 @@
             <generator strategy="NONE" />
         </id>
 
+        <unique-constraints>
+            <unique-constraint name="UNIQ_account_account_ref" columns="account_ref"/>
+        </unique-constraints>
+
         <field name="name" type="string" length="255" nullable="false"/>
         <field name="active" type="boolean" nullable="false"/>
         <field name="removed" type="boolean" nullable="false"/>
@@ -19,6 +23,7 @@
         <field name="type" type="string" length="20" enum-type="App\Security\Domain\Model\Account\AccountType" nullable="false"/>
         <field name="consultantAccountId" type="account_id" column="consultant_account_id" nullable="true"/>
         <field name="apiTokensEnabled" type="boolean" column="api_tokens_enabled" nullable="false"/>
+        <field name="accountRef" type="string" length="64" column="account_ref" nullable="true"/>
 
         <embedded name="reportPermissions" class="App\Security\Domain\Model\Account\AccountReportPermissions" use-column-prefix="true" column-prefix="report_" />
         <embedded name="features" class="App\Security\Domain\Model\Account\AccountFeatures" use-column-prefix="true" column-prefix="feature_" />

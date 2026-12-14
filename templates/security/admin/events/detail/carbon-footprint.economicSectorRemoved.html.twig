@@ -1,4 +1,4 @@
 {% trans with {
-    '{economicSector}': event.economicSectorId,
+    '{economicSector}': event.economicSectorId | e,
     '{user}': element.userId | user_name
 } %}Se ha eliminado el sector económico {economicSector} por el usuario {user}{% endtrans %}

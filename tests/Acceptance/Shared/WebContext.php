@@ -172,6 +172,27 @@ final class WebContext implements Context
         ]);
     }
 
+    #[When('I follow the forged link :path')]
+    public function iFollowTheForgedLink(string $path): void
+    {
+        $this->client->request('GET', $path, [
+            'HTTP_SEC_FETCH_SITE' => 'same-origin',
+            'HTTP_SEC_FETCH_DEST' => 'document',
+        ]);
+    }
+
+    #[When('my browser loads the image :path with csrf token :tokenId')]
+    public function myBrowserLoadsTheImageWithCsrfToken(string $path, string $tokenId): void
+    {
+        $token = $this->client->csrfToken($tokenId);
+        $separator = str_contains($path, '?') ? '&' : '?';
+
+        $this->client->request('GET', $path . $separator . '_token=' . urlencode($token), [
+            'HTTP_SEC_FETCH_SITE' => 'same-origin',
+            'HTTP_SEC_FETCH_DEST' => 'image',
+        ]);
+    }
+
     #[When('I press :text')]
     public function iPress(string $text): void
     {
@@ -232,6 +253,17 @@ final class WebContext implements Context
         $this->submitForm($data, $text, ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']);
     }
 
+    #[When('I submit a form with the forged field :name with values :values')]
+    public function iSubmitAFormWithTheForgedField(string $name, string $values): void
+    {
+        $form = $this->client->getCrawler()->selectButton('Guardar')->form();
+
+        $data = $form->getPhpValues();
+        $data[$form->getNode()->getAttribute('name')][$name] = explode(',', $values);
+
+        $this->client->request($form->getMethod(), $form->getUri(), $data);
+    }
+
     /** @param array<string, string> $serverParameters */
     private function submitForm(string $data, string $text, array $serverParameters = []): void
     {
@@ -253,7 +285,7 @@ final class WebContext implements Context
             $key = '[' == $name[0] ? sprintf('%s%s', $formName, $name) : sprintf('%s[%s]', $formName, $name);
 
             if ('' !== $value && '[' == $value[0]) {
-                $value = explode(',', substr($value, 1, -1));
+                $value = '[]' === $value ? [] : explode(',', substr($value, 1, -1));
             }
 
             $compoundField = $formData[$key];

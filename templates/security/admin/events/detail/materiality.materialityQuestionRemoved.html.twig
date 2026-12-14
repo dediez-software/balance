@@ -1,4 +1,4 @@
 {% trans with {
-    '{materialityQuestion}': event.materialityQuestionId,
+    '{materialityQuestion}': event.materialityQuestionId | e,
     '{user}': element.userId | user_name
 } %}Se ha eliminado la pregunta de materialidad {materialityQuestion} por el usuario {user}{% endtrans %}

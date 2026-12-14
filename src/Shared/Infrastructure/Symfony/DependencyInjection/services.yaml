@@ -58,6 +58,8 @@ parameters:
     shared.integration.username: '%env(INTEGRATION_USERNAME)%'
     shared.integration.retention_days: '%env(int:INTEGRATION_RETENTION_DAYS)%'
     shared.integration.outbox_max_wait_minutes: '%env(int:INTEGRATION_OUTBOX_MAX_WAIT_MINUTES)%'
+    shared.integration.account_synchronization_mode: '%env(enum:App\Shared\Application\Integration\AccountSynchronizationMode:ACCOUNT_SYNCHRONIZATION_MODE)%'
+    shared.integration.account_synchronization_source: '%env(ACCOUNT_SYNCHRONIZATION_SOURCE)%'
 
 services:
     _defaults:
@@ -80,6 +82,8 @@ services:
     App\Shared\Infrastructure\UI\Console\:
         resource: '../../../Infrastructure/UI/Console/'
         tags: ['console.command']
+
+    App\Shared\Application\Integration\IncomingIntegrationContext: '@App\Shared\Infrastructure\Integration\IntegrationContext'
 
     App\Shared\Infrastructure\Symfony\Form\Type\LocaleType:
         arguments:

@@ -1,14 +1,14 @@
 <p>
     {% if threshold >= 100 %}
         {% trans with {
-            '{project}': projectName,
+            '{project}': projectName | e,
             '{purchased}': purchasedTonnes | number_format(4, ',', '.')
         } -%}
             Se ha agotado el crédito de su última compra en el proyecto {project}: ha consumido las {purchased} t compradas. Las nuevas compensaciones no podrán respaldarse hasta que compre más crédito.
         {%- endtrans %}
     {% elseif threshold >= 90 %}
         {% trans with {
-            '{project}': projectName,
+            '{project}': projectName | e,
             '{available}': availableTonnes | number_format(4, ',', '.'),
             '{purchased}': purchasedTonnes | number_format(4, ',', '.')
         } -%}
@@ -16,7 +16,7 @@
         {%- endtrans %}
     {% else %}
         {% trans with {
-            '{project}': projectName,
+            '{project}': projectName | e,
             '{available}': availableTonnes | number_format(4, ',', '.'),
             '{purchased}': purchasedTonnes | number_format(4, ',', '.')
         } -%}

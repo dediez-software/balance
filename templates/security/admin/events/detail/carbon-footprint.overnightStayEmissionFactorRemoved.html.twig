@@ -1,5 +1,5 @@
 {% trans with {
-    '{year}': event.year ~ '',
-    '{overnightStay}': event.overnightStayId,
+    '{year}': (event.year ~ '') | e,
+    '{overnightStay}': event.overnightStayId | e,
     '{user}': element.userId | user_name
 } %}Se ha eliminado el factor de emisión del año {year} de la pernoctación {overnightStay} por el usuario {user}{% endtrans %}

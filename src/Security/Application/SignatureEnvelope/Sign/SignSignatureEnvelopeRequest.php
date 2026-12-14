@@ -10,7 +10,7 @@ class SignSignatureEnvelopeRequest
 {
     public function __construct(
         public string $tokenPlainValue,
-        public string $acceptanceText = '',
+        public bool $accepted = false,
         public SigningContext $context = new SigningContext(),
     ) {}
 }

@@ -1,4 +1,4 @@
 {% trans with {
-    '{materialitySector}': event.materialitySectorId,
+    '{materialitySector}': event.materialitySectorId | e,
     '{user}': element.userId | user_name
 } %}Se ha eliminado el sector de materialidad {materialitySector} por el usuario {user}{% endtrans %}

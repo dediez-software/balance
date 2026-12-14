@@ -144,3 +144,17 @@ Feature:
         Then the response status should be 200
         Then I see a text "Obligatorio"
         Then I do not see a text "Desactivar segundo factor"
+
+    Scenario: A forged link does not disable the second factor
+        Given user "user@dediez.software" with two factor method "Email" exists
+        When I am logged as "user@dediez.software"
+        When I follow the forged link "/es/profile/two-factor/disable?_token=csrf-token"
+        Then the response status should be 403
+        Then user "user@dediez.software" has two factor method "Email"
+
+    Scenario: An image does not disable the second factor even with a valid token
+        Given user "user@dediez.software" with two factor method "Email" exists
+        When I am logged as "user@dediez.software"
+        When my browser loads the image "/es/profile/two-factor/disable" with csrf token "two-factor-disable"
+        Then the response status should be 403
+        Then user "user@dediez.software" has two factor method "Email"

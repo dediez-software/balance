@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Security\Infrastructure\Symfony\Form;
 
+use App\Security\Domain\Model\User\Role;
 use App\Security\Infrastructure\Symfony\Form\Type\RoleType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\SubmitType;
@@ -21,6 +22,7 @@ class EditUserType extends AbstractType
         $builder
             ->add('roles', RoleType::class, [
                 'label' => new TranslatableMessage('Rol de usuario'),
+                'choices' => array_filter(Role::casesForOwners(), fn(Role $role): bool => !in_array($role, $options['locked_roles'], true)),
                 'required' => false,
                 'multiple' => true,
             ])
@@ -37,6 +39,9 @@ class EditUserType extends AbstractType
     {
         $resolver->setDefaults([
             'data_class' => EditUser::class,
+            'locked_roles' => [],
         ]);
+
+        $resolver->setAllowedTypes('locked_roles', Role::class . '[]');
     }
 }

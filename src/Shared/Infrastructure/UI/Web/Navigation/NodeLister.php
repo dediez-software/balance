@@ -23,6 +23,8 @@ class NodeLister
     /** @var list<Role>|null */
     private ?array $roles = null;
 
+    private ?User $user = null;
+
     public function __construct(
         private readonly AuthorizationCheckerInterface $checker,
         private readonly RouterInterface $router,
@@ -42,6 +44,7 @@ class NodeLister
         #[Autowire(param: 'assistant.enabled')]
         private readonly bool $assistantEnabled = false,
         private readonly ?RoleHierarchyInterface $roleHierarchy = null,
+        private readonly ?UserNodeProvider $userNodeProvider = null,
     ) {}
 
     /**
@@ -58,11 +61,13 @@ class NodeLister
     public function nodesFor(User $user): array
     {
         $this->roles = array_values($user->roles());
+        $this->user = $user;
 
         try {
             return $this->roots();
         } finally {
             $this->roles = null;
+            $this->user = null;
         }
     }
 
@@ -932,7 +937,10 @@ class NodeLister
      */
     private function toUsers(): array
     {
-        $nodes = $this->accountNodeProvider?->nodes() ?? [];
+        $nodes = [
+            ...$this->accountNodeProvider?->nodes() ?? [],
+            ...$this->userNodeProvider?->nodes($this->user) ?? [],
+        ];
 
         $nodes[] = $this->libraryNode();
 

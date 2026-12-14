@@ -1,5 +1,5 @@
 {% trans with {
-    '{key}': event.key,
-    '{current}': event.current,
-    '{total}': event.total
+    '{key}': event.key | e,
+    '{current}': event.current | e,
+    '{total}': event.total | e
 } %}Progreso del trabajo {key}: {current}/{total}{% endtrans %}

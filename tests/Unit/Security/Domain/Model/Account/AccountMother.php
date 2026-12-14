@@ -111,6 +111,22 @@ class AccountMother
         return $account;
     }
 
+    public static function linkedTo(string $name, string $accountRef): Account
+    {
+        $account = self::fromName($name);
+        $account->linkReference($accountRef);
+
+        return $account;
+    }
+
+    public static function removedLinkedTo(string $name, string $accountRef): Account
+    {
+        $account = self::linkedTo($name, $accountRef);
+        $account->remove();
+
+        return $account;
+    }
+
     public static function random(): Account
     {
         return self::fromName('account-' . random_int(100, 999));

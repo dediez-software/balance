@@ -1,4 +1,4 @@
 {% trans with {
-    '{category}': event.categoryId | category_name,
+    '{category}': event.categoryId | category_name | e,
     '{user}': element.userId | user_name
 } %}Se ha eliminado la categoría {category} por el usuario {user}{% endtrans %}

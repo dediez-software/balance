@@ -7,6 +7,8 @@ namespace App\Tests\Unit\Security\Application\SignatureRequest\Sign;
 use App\Security\Application\Impersonation\ImpersonationGuard;
 use App\Security\Application\SignatureRequest\Sign\SignDocumentRequest;
 use App\Security\Application\SignatureRequest\Sign\SignDocumentService;
+use App\Security\Domain\Model\SignatureRequest\AcceptanceRequiredException;
+use App\Security\Domain\Model\SignatureRequest\AcceptanceText;
 use App\Security\Domain\Model\SignatureRequest\DocumentModifiedException;
 use App\Security\Domain\Model\SignatureRequest\DocumentReference;
 use App\Security\Domain\Model\SignatureRequest\DocumentSigned;
@@ -23,6 +25,7 @@ use App\Security\Domain\Model\SignatureRequest\SignatureTokenInvalidException;
 use App\Security\Domain\Model\SignatureRequest\SigningWhileImpersonatingException;
 use App\Security\Domain\Model\SignatureRequest\VerificationResult;
 use App\Shared\Domain\Event\DomainEventPublisher;
+use App\Tests\Unit\Security\Application\Signature\StubAcceptanceTextProvider;
 use App\Tests\Unit\Security\Domain\Model\SignatureRequest\SignatureRequestMother;
 use App\Tests\Unit\Security\Domain\Model\SignatureRequest\SignatureRequestRepositoryMother;
 use App\Tests\Unit\Shared\Application\CurrentImpersonation\StubCurrentSessionImpersonationProvider;
@@ -55,7 +58,7 @@ class SignDocumentServiceTest extends TestCase
         $repository->add($signatureRequest);
 
         $pdfSigner = new class implements PdfSigner {
-            public function sign(DocumentReference $source, string $destinationPath, SignatureRequest $request, \DateTimeImmutable $signedAt, ?string $acceptanceTextSha256 = null): string
+            public function sign(DocumentReference $source, string $destinationPath, SignatureRequest $request, \DateTimeImmutable $signedAt, AcceptanceText $acceptanceText): string
             {
                 $path = $source->path();
                 assert(null !== $path);
@@ -89,17 +92,20 @@ class SignDocumentServiceTest extends TestCase
             pdfSigner: $pdfSigner,
             fileStorage: $fileStorage,
             impersonationGuard: new ImpersonationGuard(new StubCurrentSessionImpersonationProvider()),
+            acceptanceTextProvider: new StubAcceptanceTextProvider(),
             appSecret: 'test-app-secret',
         );
 
         $response = $sut(new SignDocumentRequest(
             tokenPlainValue: $token->plainValue(),
+            accepted: true,
             signerIp: '127.0.0.1',
             signerUserAgent: 'TestBrowser',
         ));
 
         $this->assertEquals(SignatureRequestStatus::Signed, $response->signatureRequest->status());
         $this->assertNotNull($response->signatureRequest->signatureProof());
+        $this->assertSame(hash('sha256', StubAcceptanceTextProvider::TEXT), $response->signatureRequest->signatureProof()->acceptanceTextSha256());
         $this->assertInstanceOf(DocumentSigned::class, $this->spy->lastEvent());
 
         @unlink($tmpPdf);
@@ -120,10 +126,11 @@ class SignDocumentServiceTest extends TestCase
             pdfSigner: $pdfSigner,
             fileStorage: $fileStorage,
             impersonationGuard: new ImpersonationGuard(new StubCurrentSessionImpersonationProvider()),
+            acceptanceTextProvider: new StubAcceptanceTextProvider(),
             appSecret: 'test-app-secret',
         );
 
-        $sut(new SignDocumentRequest(tokenPlainValue: 'nonexistent'));
+        $sut(new SignDocumentRequest(tokenPlainValue: 'nonexistent', accepted: true));
     }
 
     public function testThrowsWhenDocumentHashMismatch(): void
@@ -149,11 +156,12 @@ class SignDocumentServiceTest extends TestCase
             pdfSigner: $pdfSigner,
             fileStorage: $fileStorage,
             impersonationGuard: new ImpersonationGuard(new StubCurrentSessionImpersonationProvider()),
+            acceptanceTextProvider: new StubAcceptanceTextProvider(),
             appSecret: 'test-app-secret',
         );
 
         try {
-            $sut(new SignDocumentRequest(tokenPlainValue: $token->plainValue()));
+            $sut(new SignDocumentRequest(tokenPlainValue: $token->plainValue(), accepted: true));
         } finally {
             @unlink($tmpPdf);
         }
@@ -178,7 +186,7 @@ class SignDocumentServiceTest extends TestCase
         $token = $signatureRequest->token();
         $repository->add($signatureRequest);
 
-        $this->sutWithoutSigning($repository)(new SignDocumentRequest(tokenPlainValue: $token->plainValue()));
+        $this->sutWithoutSigning($repository)(new SignDocumentRequest(tokenPlainValue: $token->plainValue(), accepted: true));
     }
 
     public function testDoesNotSignAnExpiredRequest(): void
@@ -191,7 +199,33 @@ class SignDocumentServiceTest extends TestCase
         $token = $signatureRequest->token();
         $repository->add($signatureRequest);
 
-        $this->sutWithoutSigning($repository)(new SignDocumentRequest(tokenPlainValue: $token->plainValue()));
+        $this->sutWithoutSigning($repository)(new SignDocumentRequest(tokenPlainValue: $token->plainValue(), accepted: true));
+    }
+
+    public function testDoesNotSignWithoutAcceptingTheDocument(): void
+    {
+        $repository = SignatureRequestRepositoryMother::inMemory();
+        $signatureRequest = SignatureRequestMother::from(id: (string) SignatureRequestId::generate());
+        $token = $signatureRequest->token();
+        $repository->add($signatureRequest);
+        $events = count($this->spy->events());
+
+        try {
+            $this->sutWithoutSigning($repository)(new SignDocumentRequest(tokenPlainValue: $token->plainValue()));
+            $this->fail('AcceptanceRequiredException was not thrown');
+        } catch (AcceptanceRequiredException) {
+        }
+
+        $this->assertCount($events, $this->spy->events());
+        $this->assertEquals(SignatureRequestStatus::Pending, $signatureRequest->status());
+        $this->assertNull($signatureRequest->signatureProof());
+    }
+
+    public function testAnUnknownTokenIsReportedBeforeTheMissingAcceptance(): void
+    {
+        $this->expectException(SignatureTokenInvalidException::class);
+
+        $this->sutWithoutSigning(SignatureRequestRepositoryMother::inMemory())(new SignDocumentRequest(tokenPlainValue: 'nonexistent'));
     }
 
     public function testThrowsWhenImpersonatingUser(): void
@@ -217,6 +251,7 @@ class SignDocumentServiceTest extends TestCase
         try {
             $this->sutWithoutSigning($repository, $sessionImpersonation)(new SignDocumentRequest(
                 tokenPlainValue: $token->plainValue(),
+                accepted: true,
                 signerIp: '127.0.0.1',
                 signerUserAgent: 'TestBrowser',
             ));
@@ -244,6 +279,7 @@ class SignDocumentServiceTest extends TestCase
             pdfSigner: $pdfSigner,
             fileStorage: $fileStorage,
             impersonationGuard: new ImpersonationGuard($sessionImpersonation),
+            acceptanceTextProvider: new StubAcceptanceTextProvider(),
             appSecret: 'test-app-secret',
         );
     }

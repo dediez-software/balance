@@ -1,5 +1,5 @@
 <p>
-    {% trans with {'{pending}': newPendingCount, '{invalidated}': invalidatedCount} -%}
+    {% trans with {'{pending}': (newPendingCount ~ '') | e, '{invalidated}': (invalidatedCount ~ '') | e} -%}
         La sincronización de maestros de Bioscore ha dejado {pending} elemento(s) nuevo(s) sin mapear y {invalidated} mapeo(s) invalidado(s).
     {%- endtrans %}
 </p>

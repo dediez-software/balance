@@ -1,5 +1,5 @@
 {% trans with {
-    '{account}': event.name,
+    '{account}': event.name | e,
     '{status}': event.active ? ('activo' | trans) : ('inactivo' | trans),
     '{user}': element.userId | user_name
 } %}Registrada una nueva cuenta {account} en estado {status} por el usuario {user}{% endtrans %}

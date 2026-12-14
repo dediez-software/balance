@@ -1,4 +1,4 @@
 {% trans with {
-    '{material}': event.name,
+    '{material}': event.name | e,
     '{user}': element.userId | user_name
 } %}Se ha actualizado el material "{material}" por el usuario {user}{% endtrans %}

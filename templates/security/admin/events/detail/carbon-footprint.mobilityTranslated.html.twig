@@ -1,5 +1,5 @@
 {% trans with {
-    '{mobility}': event.name,
-    '{locale}': event.locale,
+    '{mobility}': event.name | e,
+    '{locale}': event.locale.value | e,
     '{user}': element.userId | user_name
 } %}Se ha traducido la movilidad "{mobility}" al idioma {locale} por {user}{% endtrans %}

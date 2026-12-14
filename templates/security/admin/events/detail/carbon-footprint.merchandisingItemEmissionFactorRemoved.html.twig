@@ -1,5 +1,5 @@
 {% trans with {
-    '{year}': event.year ~ '',
-    '{merchandisingItem}': event.merchandisingItemId,
+    '{year}': (event.year ~ '') | e,
+    '{merchandisingItem}': event.merchandisingItemId | e,
     '{user}': element.userId | user_name
 } %}Se ha eliminado el factor de emisión del año {year} del artículo de merchandising {merchandisingItem} por el usuario {user}{% endtrans %}

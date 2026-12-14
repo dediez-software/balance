@@ -16,6 +16,7 @@ use App\Property\Domain\Model\Property\PropertyId;
 use App\Property\Domain\Model\Property\PropertyRepository;
 use App\Property\Domain\Model\Property\PropertyScope;
 use App\Security\Domain\Model\Account\AccountId;
+use App\Security\Domain\Model\User\UserId;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
@@ -245,6 +246,16 @@ class DoctrinePropertyRepository implements PropertyRepository
                     $qb->expr()->eq('p.operatingRegime', ':operatingRegime'),
                 )
                 ->setParameter('operatingRegime', $filter->operatingRegime->value)
+            ;
+        }
+
+        if ($filter->managerId instanceof UserId) {
+            $qb
+                ->innerJoin('p.managers', 'm')
+                ->andWhere(
+                    $qb->expr()->eq('m.userId', ':managerId'),
+                )
+                ->setParameter('managerId', $filter->managerId)
             ;
         }
 

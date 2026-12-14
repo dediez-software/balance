@@ -1,8 +1,8 @@
 {% if event.payload.signerPosition is null %}
-    {% trans with {'{id}': event.payload.signatureEnvelopeId} %}Sello de tiempo obtenido para el documento de evidencias de la solicitud {id}{% endtrans %}
+    {% trans with {'{id}': event.payload.signatureEnvelopeId | e} %}Sello de tiempo obtenido para el documento de evidencias de la solicitud {id}{% endtrans %}
 {% else %}
     {% trans with {
-        '{id}': event.payload.signatureEnvelopeId,
-        '{position}': event.payload.signerPosition
+        '{id}': event.payload.signatureEnvelopeId | e,
+        '{position}': event.payload.signerPosition | e
     } %}Sello de tiempo obtenido para la firma {position} de la solicitud {id}{% endtrans %}
 {% endif %}

@@ -1,5 +1,5 @@
 {% trans with {
-    '{subject}': event.subject,
+    '{subject}': event.subject | e,
     '{recipient}': event.recipientId | user_name,
-    '{channel}': event.channel.value | trans({}, 'notificationChannel')
+    '{channel}': event.channel.value | trans({}, 'notificationChannel') | e
 } %}Creada notificación "{subject}" para {recipient} por el canal {channel}{% endtrans %}

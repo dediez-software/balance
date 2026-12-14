@@ -345,6 +345,20 @@ final class LibraryContext implements Context
         $this->client->submit($form);
     }
 
+    #[When('I submit the upload form with file :fileName named :name')]
+    public function iSubmitTheUploadFormWithFileNamed(string $fileName, string $name): void
+    {
+        $form = $this->client->getCrawler()->selectButton('Subir')->form();
+
+        $values = $form->getPhpValues();
+        $values['upload_media']['name'] = $name;
+
+        $fileValues = $form->getPhpFiles();
+        $fileValues['upload_media']['file'] = [new UploadedFile($this->createLocalFile($fileName), $fileName, null, null, true)];
+
+        $this->client->requestWithFiles($form->getMethod(), $form->getUri(), $values, $fileValues);
+    }
+
     #[When('I submit the upload form with files :fileNames')]
     public function iSubmitTheUploadFormWithFiles(string $fileNames): void
     {

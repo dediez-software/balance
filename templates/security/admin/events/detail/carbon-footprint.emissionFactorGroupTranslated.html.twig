@@ -1,4 +1,4 @@
 {% trans with {
-    '{emissionFactorGroup}': event.name,
+    '{emissionFactorGroup}': event.name | e,
     '{user}': element.userId | user_name
 } %}Se ha traducido el grupo de coeficientes "{emissionFactorGroup}" por el usuario {user}{% endtrans %}

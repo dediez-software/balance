@@ -1,5 +1,5 @@
 {% trans with {
-    '{name}': event.name,
-    '{bioscoreId}': event.bioscoreId,
-    '{catalog}': event.catalog.value | trans({}, 'bioscoreCatalog')
+    '{name}': event.name | e,
+    '{bioscoreId}': event.bioscoreId | e,
+    '{catalog}': event.catalog.value | trans({}, 'bioscoreCatalog') | e
 } %}Se ha registrado el elemento de Bioscore "{name}" (#{bioscoreId}) del catálogo {catalog}{% endtrans %}

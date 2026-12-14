@@ -90,16 +90,53 @@ class AssistantLinkResolverTest extends TestCase
         $this->assertSame('https://hydra.test/es/admin/users', self::createSUT()->resolve('route:admin_users', true));
     }
 
-    public function testAnUrlOfTheOwnHostIsInternal(): void
+    /**
+     * @dataProvider externalUrls
+     */
+    public function testAnUrlOfAnotherHostIsExternal(string $url): void
     {
-        $this->assertTrue(self::createSUT()->isInternal('https://HYDRA.test/es/admin/users'));
+        $this->assertTrue(self::createSUT()->isExternal($url));
     }
 
-    public function testAnUrlOfAnotherHostIsNotInternal(): void
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function externalUrls(): iterable
     {
-        $resolver = self::createSUT();
+        yield 'https' => ['https://example.com/es/admin/users'];
+        yield 'http' => ['http://example.com'];
+        yield 'uppercase scheme' => ['HTTPS://example.com/page?a=1#b'];
+        yield 'port' => ['https://example.com:8443/page'];
+        yield 'subdomain of the own host' => ['https://www.hydra.test/es'];
+    }
 
-        $this->assertFalse($resolver->isInternal('https://example.com/es/admin/users'));
-        $this->assertFalse($resolver->isInternal('mailto:info@hydra.test'));
+    /**
+     * @dataProvider notExternalUrls
+     */
+    public function testAnUrlThatIsNotProvablyExternalIsRejected(string $url): void
+    {
+        $this->assertFalse(self::createSUT()->isExternal($url));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function notExternalUrls(): iterable
+    {
+        yield 'own host' => ['https://HYDRA.test/es/admin/users'];
+        yield 'own host with final dot' => ['https://hydra.test./es'];
+        yield 'own host with port' => ['https://hydra.test:8443/es'];
+        yield 'own host percent encoded' => ['https://hydra%2Etest/es'];
+        yield 'own host before a backslash' => ['https://hydra.test\\@evil.example/es'];
+        yield 'own host as credentials' => ['https://hydra.test@evil.example/es'];
+        yield 'one slash' => ['https:/es/profile'];
+        yield 'no slashes' => ['https:es/profile'];
+        yield 'three slashes' => ['https:///es/profile'];
+        yield 'non ascii host' => ['https://hydra。test/es'];
+        yield 'line break' => ["https://example.com/\nes"];
+        yield 'relative' => ['/es/profile'];
+        yield 'protocol relative' => ['//example.com/es'];
+        yield 'mailto' => ['mailto:info@example.com'];
+        yield 'empty' => [''];
     }
 }

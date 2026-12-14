@@ -1,7 +1,7 @@
 <h3>{% trans -%}Su solicitud de créditos ha sido rechazada{%- endtrans -%}</h3>
 <p>
     {% trans with {
-        '{reason}': reason
+        '{reason}': reason | e
     } -%}
         Su solicitud de créditos de CO2 ha sido rechazada. Motivo: {reason}
     {%- endtrans %}

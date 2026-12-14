@@ -3,7 +3,7 @@
 {% block content %}
     <h3>{% trans -%}Documento firmado por todas las partes{%- endtrans %}</h3>
     <p>
-        {% trans with {'{name}': signerName, '{document}': documentFilename} -%}
+        {% trans with {'{name}': signerName | e, '{document}': documentFilename | e} -%}
             Hola {name}, todos los firmantes han firmado el documento {document}.
         {%- endtrans %}
     </p>

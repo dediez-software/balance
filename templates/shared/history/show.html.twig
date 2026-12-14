@@ -28,7 +28,8 @@
                                             '@security/admin/events/detail/' ~ event.context ~ '.' ~ event.eventName ~ '.html.twig',
                                             '@security/admin/events/detail/default.html.twig'
                                         ] with {
-                                            'event': event.rebuild()
+                                            'event': event.rebuild(),
+                                            'element': event
                                         } %}
                                     </td>
                                     <td>

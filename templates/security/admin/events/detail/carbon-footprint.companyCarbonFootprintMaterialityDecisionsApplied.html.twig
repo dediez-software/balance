@@ -8,9 +8,9 @@
             <li>
                 {% trans with {
                     '{topic}': (((decision.topicId | materiality_topic_name).name ?? decision.topicId) ~ '') | e,
-                    '{verdict}': decision.verdict | trans({}, 'materialityVerdictType'),
+                    '{verdict}': decision.verdict | trans({}, 'materialityVerdictType') | e,
                     '{score}': decision.scorePercent | number_format(2, ',', '.'),
-                    '{threshold}': decision.thresholdPercent
+                    '{threshold}': (decision.thresholdPercent ~ '') | e
                 } %}{topic}: {verdict} (relevancia {score} %, umbral {threshold} %){% endtrans %}
             </li>
         {% endfor %}

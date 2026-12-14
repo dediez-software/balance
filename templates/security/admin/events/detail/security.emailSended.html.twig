@@ -1,4 +1,4 @@
 {% trans with {
-    '{subject}': event.subject,
-    '{recipient}': event.recipient
+    '{subject}': event.subject | e,
+    '{recipient}': event.recipient | e
 } %}Enviado email con asunto "{subject}" a {recipient}{% endtrans %}

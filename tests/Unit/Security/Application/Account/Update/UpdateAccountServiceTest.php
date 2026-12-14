@@ -7,6 +7,7 @@ namespace App\Tests\Unit\Security\Application\Account\Update;
 use App\Security\Application\Account\ConsultantPolicy;
 use App\Security\Application\Account\Update\UpdateAccountRequest;
 use App\Security\Application\Account\Update\UpdateAccountService;
+use App\Security\Application\Synchronization\ReplicaManagementPolicy;
 use App\Security\Application\UnauthorizedActionException;
 use App\Security\Domain\Model\Account\AccountApiTokensPermissionChanged;
 use App\Security\Domain\Model\Account\AccountConsultantChanged;
@@ -25,6 +26,7 @@ use App\Security\Infrastructure\Persistence\InMemory\Repository\InMemoryAccountR
 use App\Shared\Domain\Event\DomainEventPublisher;
 use App\Tests\Unit\CarbonFootprint\Domain\Model\EmissionFactorGroup\EmissionFactorGroupMother;
 use App\Tests\Unit\Security\Application\Account\AccountAuthorizerMother;
+use App\Tests\Unit\Security\Application\Synchronization\ReplicaManagementPolicyMother;
 use App\Tests\Unit\Security\Domain\Model\Account\AccountMother;
 use App\Tests\Unit\Security\Domain\Model\User\UserMother;
 use App\Tests\Unit\Shared\Domain\Event\SpyDomainEventSubscriber;
@@ -785,10 +787,65 @@ class UpdateAccountServiceTest extends TestCase
         $this->assertTrue($result);
     }
 
-    private function createSUT(InMemoryAccountRepository $repository): UpdateAccountService
+    /**
+     * @return iterable<string, array{0: string, 1: bool, 2: AccountType, 3: bool}>
+     */
+    public static function synchronizedChanges(): iterable
     {
-        $authorizer = AccountAuthorizerMother::create();
+        yield 'name' => ['Other name', true, AccountType::Standard, false];
+        yield 'status' => ['MyAccount', false, AccountType::Standard, false];
+        yield 'type' => ['MyAccount', true, AccountType::Consultant, false];
+        yield 'consultant' => ['MyAccount', true, AccountType::Standard, true];
+    }
 
-        return new UpdateAccountService($repository, $authorizer, new ConsultantPolicy($repository));
+    /**
+     * @dataProvider synchronizedChanges
+     */
+    public function testInReplicaChangingSynchronizedDataIsUnauthorized(string $name, bool $active, AccountType $type, bool $withConsultant): void
+    {
+        $repository = new InMemoryAccountRepository();
+        $account = AccountMother::fromName('MyAccount');
+        $consultant = AccountMother::consultantAccount();
+        $repository->add($account);
+        $repository->add($consultant);
+
+        $sut = $this->createSUT($repository, ReplicaManagementPolicyMother::replica());
+
+        $this->expectException(UnauthorizedActionException::class);
+
+        $sut(new UpdateAccountRequest(
+            accountId: $account->id(),
+            name: $name,
+            active: $active,
+            type: $type,
+            consultantAccountId: $withConsultant ? $consultant->id() : null,
+        ), UserMother::adminUser());
+    }
+
+    public function testInReplicaChangingOnlyTheApiTokensPermissionIsAllowed(): void
+    {
+        $repository = new InMemoryAccountRepository();
+        $account = AccountMother::fromName('MyAccount');
+        $repository->add($account);
+
+        $sut = $this->createSUT($repository, ReplicaManagementPolicyMother::replica());
+
+        $result = $sut(new UpdateAccountRequest(
+            accountId: $account->id(),
+            name: 'MyAccount',
+            active: true,
+            apiTokensEnabled: true,
+        ), UserMother::adminUser());
+
+        $this->assertTrue($result->apiTokensEnabled);
+        $this->assertInstanceOf(AccountApiTokensPermissionChanged::class, $this->spySubscriber->lastEvent());
+    }
+
+    private function createSUT(InMemoryAccountRepository $repository, ?ReplicaManagementPolicy $replicaPolicy = null): UpdateAccountService
+    {
+        $replicaPolicy ??= ReplicaManagementPolicyMother::permissive();
+        $authorizer = AccountAuthorizerMother::create($replicaPolicy);
+
+        return new UpdateAccountService($repository, $authorizer, new ConsultantPolicy($repository), $replicaPolicy);
     }
 }

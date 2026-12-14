@@ -1,6 +1,6 @@
 {% trans with {
-    '{id}': event.payload.signatureEnvelopeId,
-    '{position}': event.payload.signerPosition,
-    '{signer}': event.payload.signerName,
-    '{attempts}': event.payload.attemptsLeft
+    '{id}': event.payload.signatureEnvelopeId | e,
+    '{position}': event.payload.signerPosition | e,
+    '{signer}': event.payload.signerName | e,
+    '{attempts}': event.payload.attemptsLeft | e
 } %}Código incorrecto del firmante {position} ({signer}) de la solicitud {id}; quedan {attempts} intentos{% endtrans %}

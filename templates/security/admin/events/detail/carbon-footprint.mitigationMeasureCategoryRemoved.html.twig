@@ -1,4 +1,4 @@
 {% trans with {
-    '{category}': event.mitigationMeasureCategoryId,
+    '{category}': event.mitigationMeasureCategoryId | e,
     '{user}': element.userId | user_name
 } %}Se ha eliminado la categoría de medidas {category} por el usuario {user}{% endtrans %}

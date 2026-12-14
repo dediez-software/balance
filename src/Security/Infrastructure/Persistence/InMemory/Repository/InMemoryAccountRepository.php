@@ -46,6 +46,22 @@ class InMemoryAccountRepository implements AccountRepository
         ;
     }
 
+    public function findIncludingRemoved(AccountId $accountId): ?Account
+    {
+        return $this->accounts[(string) $accountId] ?? null;
+    }
+
+    public function findByReference(string $accountRef): ?Account
+    {
+        foreach ($this->accounts as $account) {
+            if ($account->accountRef() === $accountRef) {
+                return $account;
+            }
+        }
+
+        return null;
+    }
+
     public function findByName(string $name): ?Account
     {
         if (0 === count($this->accounts)) {

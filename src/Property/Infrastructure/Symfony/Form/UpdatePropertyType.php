@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Property\Infrastructure\Symfony\Form;
 
 use App\Property\Application\Property\Update\UpdatePropertyRequest;
+use App\Property\Domain\Model\Property\Property;
 use App\Property\Infrastructure\Symfony\Form\Type\CompanyIdType;
 use App\Property\Infrastructure\Symfony\Form\Type\ExternalIdType;
 use App\Property\Infrastructure\Symfony\Form\Type\OperatingRegimeType;
 use App\Property\Infrastructure\Symfony\Form\Type\OperatorContactType;
 use App\Property\Infrastructure\Symfony\Form\Type\PropertyInfoType;
+use App\Property\Infrastructure\Symfony\Form\Type\PropertyManagerIdType;
 use App\Security\Domain\Model\Account\AccountId;
 use App\Security\Infrastructure\Symfony\Form\Type\AccountIdType;
 use Symfony\Component\Form\AbstractType;
@@ -67,6 +69,20 @@ class UpdatePropertyType extends AbstractType
                 ]);
         }
 
+        $managedProperty = $options['managed_property'];
+
+        if ($managedProperty instanceof Property) {
+            $builder
+                ->add('managerIds', PropertyManagerIdType::class, [
+                    'label' => new TranslatableMessage('Gestores'),
+                    'required' => false,
+                    'multiple' => true,
+                    'mapped' => false,
+                    'data' => $managedProperty->managerIds(),
+                    'property' => $managedProperty,
+                ]);
+        }
+
         if ($options['admin']) {
             $builder
                 ->add('accountId', AccountIdType::class, [
@@ -95,6 +111,9 @@ class UpdatePropertyType extends AbstractType
         $resolver->setDefaults([
             'data_class' => UpdatePropertyRequest::class,
             'admin' => false,
+            'managed_property' => null,
         ]);
+
+        $resolver->setAllowedTypes('managed_property', ['null', Property::class]);
     }
 }

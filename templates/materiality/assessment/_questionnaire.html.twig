@@ -120,7 +120,7 @@
                                         <twig:Icon name="solar:info-circle-line-duotone" size="md" />
                                     </span>
                                 {% endif %}
-                                <small class="d-block text-muted fw-normal">{{ column.criterion.value | trans({}, 'materialityCriterionType') }} · {% trans with {'{weight}': column.weight} %}Peso {weight}{% endtrans %}</small>
+                                <small class="d-block text-muted fw-normal">{{ column.criterion.value | trans({}, 'materialityCriterionType') }} · {% trans with {'{weight}': (column.weight ~ '') | e} %}Peso {weight}{% endtrans %}</small>
                             </th>
                         {% endfor %}
                         <th>{{ 'Específicas' | trans }}</th>

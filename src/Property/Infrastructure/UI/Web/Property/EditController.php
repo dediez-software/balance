@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Property\Infrastructure\UI\Web\Property;
 
+use App\Property\Application\Property\AssignManagers\AssignPropertyManagersRequest;
+use App\Property\Application\Property\AssignManagers\AssignPropertyManagersService;
 use App\Property\Application\Property\Update\UpdatePropertyRequest;
 use App\Property\Application\Property\Update\UpdatePropertyService;
 use App\Property\Domain\Model\Property\PropertyRepository;
@@ -13,6 +15,7 @@ use App\Security\Application\Action;
 use App\Security\Application\UnauthorizedActionException;
 use App\Security\Infrastructure\Symfony\Security\LoggedUser;
 use App\Shared\Infrastructure\UI\Web\CRUD\EditTrait;
+use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -30,6 +33,8 @@ class EditController extends AbstractController
         LoggedUser $loggedUser,
         PropertyRepository $propertyRepository,
         UpdatePropertyService $updateProperty,
+        AssignPropertyManagersService $assignPropertyManagers,
+        Connection $connection,
         Request $request,
     ): Response {
         $property = $this->getPropertyFromId($propertyId, $propertyRepository);
@@ -48,13 +53,24 @@ class EditController extends AbstractController
             operatorContact: $property->operatorContact(),
         );
 
-        $form = $this->createForm(UpdatePropertyType::class, $propertyRequest);
+        $form = $this->createForm(UpdatePropertyType::class, $propertyRequest, [
+            'managed_property' => $this->isGranted(Action::AssignManagers->value, $property) ? $property : null,
+        ]);
 
         try {
-            $needsRedirect = $this->edit($request, $form, function ($form) use ($updateProperty, $loggedUser): void {
+            $needsRedirect = $this->edit($request, $form, function ($form) use ($updateProperty, $assignPropertyManagers, $connection, $property, $loggedUser): void {
                 $propertyRequest = $form->getData();
 
-                $updateProperty($propertyRequest, $loggedUser());
+                $connection->transactional(function () use ($form, $propertyRequest, $updateProperty, $assignPropertyManagers, $property, $loggedUser): void {
+                    $updateProperty($propertyRequest, $loggedUser());
+
+                    if ($form->has('managerIds')) {
+                        $assignPropertyManagers(new AssignPropertyManagersRequest(
+                            propertyId: $property->id(),
+                            managerIds: $form->get('managerIds')->getData(),
+                        ), $loggedUser());
+                    }
+                });
 
                 $this->addFlash('success', new TranslatableMessage('Propiedad actualizada con éxito'));
             });

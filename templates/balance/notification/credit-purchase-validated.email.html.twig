@@ -1,15 +1,15 @@
 <h3>{% trans -%}Su compra de créditos ha sido validada{%- endtrans -%}</h3>
 <p>
     {% trans with {
-        '{project}': projectName,
-        '{tonnes}': purchasedTonnes,
-        '{amount}': amount is same as('-') ? amount : amount | number_format(2, ',', '.'),
-        '{reference}': reference
+        '{project}': projectName | e,
+        '{tonnes}': (purchasedTonnes ~ '') | e,
+        '{amount}': (amount is same as('-') ? amount : amount | number_format(2, ',', '.')) | e,
+        '{reference}': reference | e
     } -%}
         Su compra de {tonnes} toneladas de CO2 del proyecto {project} ha sido validada por un importe de {amount} € (identificador {reference}).
     {%- endtrans %}
     {% if projectMitecoId %}
-        {% trans with {'{mitecoId}': projectMitecoId} -%}(Registro Miteco {mitecoId}){%- endtrans %}
+        {% trans with {'{mitecoId}': projectMitecoId | e} -%}(Registro Miteco {mitecoId}){%- endtrans %}
     {% endif %}
 </p>
 {% if vatAmount is defined and vatAmount is not null %}

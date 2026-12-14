@@ -140,6 +140,120 @@ class BufferedIntegrationEventPublisherTest extends TestCase
         $this->assertSame('{"message":"after"}', $messages[0]->payload());
     }
 
+    public function testRepeatedEventOfTheSameAggregateIsWrittenOnce(): void
+    {
+        $sut = $this->createSUT();
+
+        $sut->publish(new AggregateIntegrationEvent('a', ['state' => 1]));
+        $sut->publish(new AggregateIntegrationEvent('a', ['state' => 1]));
+        $sut->flush();
+
+        $messages = $this->outboxMessages();
+        $this->assertCount(1, $messages);
+        $this->assertSame('a', $messages[0]->aggregateId());
+        $this->assertSame('{"state":1}', $messages[0]->payload());
+    }
+
+    public function testSameEventAfterAnotherStateOfTheAggregateIsWrittenAgain(): void
+    {
+        $sut = $this->createSUT();
+
+        $sut->publish(new AggregateIntegrationEvent('a', ['state' => 1]));
+        $sut->publish(new AggregateIntegrationEvent('a', ['state' => 2]));
+        $sut->publish(new AggregateIntegrationEvent('a', ['state' => 1]));
+        $sut->flush();
+
+        $this->assertSame(
+            ['{"state":1}', '{"state":2}', '{"state":1}'],
+            array_map(static fn(IntegrationOutboxMessage $message): string => $message->payload(), $this->outboxMessages()),
+        );
+    }
+
+    public function testEventOfAnotherAggregateInBetweenDoesNotPreventTheDeduplication(): void
+    {
+        $sut = $this->createSUT();
+
+        $sut->publish(new AggregateIntegrationEvent('a', ['state' => 1]));
+        $sut->publish(new AggregateIntegrationEvent('b', ['state' => 1]));
+        $sut->publish(new AggregateIntegrationEvent('a', ['state' => 1]));
+        $sut->flush();
+
+        $this->assertSame(
+            ['a', 'b'],
+            array_map(static fn(IntegrationOutboxMessage $message): ?string => $message->aggregateId(), $this->outboxMessages()),
+        );
+    }
+
+    public function testDifferentTypeVersionOrAccountRefIsNotARepetition(): void
+    {
+        $sut = $this->createSUT();
+
+        $sut->publish(new AggregateIntegrationEvent('type', ['state' => 1]));
+        $sut->publish(new OtherAggregateIntegrationEvent('type', ['state' => 1]));
+        $sut->publish(new AggregateIntegrationEvent('version', ['state' => 1]));
+        $sut->publish(new AggregateIntegrationEventV2('version', ['state' => 1]));
+        $sut->publish(new AggregateIntegrationEvent('account', ['state' => 1], 'account-1'));
+        $sut->publish(new AggregateIntegrationEvent('account', ['state' => 1], 'account-2'));
+        $sut->flush();
+
+        $messages = $this->outboxMessages();
+        $this->assertCount(6, $messages);
+        $this->assertSame(['test.aggregate.changed', 'test.aggregate.other'], [$messages[0]->type(), $messages[1]->type()]);
+        $this->assertSame([1, 2], [$messages[2]->version(), $messages[3]->version()]);
+        $this->assertSame(['account-1', 'account-2'], [$messages[4]->accountRef(), $messages[5]->accountRef()]);
+    }
+
+    public function testEventsWithoutAggregateAreNeverDeduplicated(): void
+    {
+        $sut = $this->createSUT();
+
+        $sut->publish(new PlatformPinged('hola'));
+        $sut->publish(new PlatformPinged('hola'));
+        $sut->flush();
+
+        $this->assertCount(2, $this->outboxMessages());
+    }
+
+    public function testAfterFlushTheSameEventIsWrittenAgain(): void
+    {
+        $sut = $this->createSUT();
+
+        $sut->publish(new AggregateIntegrationEvent('a', ['state' => 1]));
+        $sut->flush();
+        $sut->publish(new AggregateIntegrationEvent('a', ['state' => 1]));
+        $sut->flush();
+
+        $this->assertCount(2, $this->outboxMessages());
+    }
+
+    public function testAfterDiscardTheSameEventIsWrittenAgain(): void
+    {
+        $sut = $this->createSUT();
+
+        $sut->publish(new AggregateIntegrationEvent('a', ['state' => 1]));
+        $sut->discard();
+        $sut->publish(new AggregateIntegrationEvent('a', ['state' => 1]));
+        $sut->flush();
+
+        $this->assertCount(1, $this->outboxMessages());
+    }
+
+    public function testEventDiscardedByMaxHopsDoesNotCountAsLast(): void
+    {
+        $this->context->enter(ReceivedIntegrationEventMother::from(hops: 5));
+        $sut = $this->createSUT(IntegrationSettingsMother::enabled(maxHops: 5));
+
+        $sut->publish(new AggregateIntegrationEvent('a', ['state' => 1]));
+
+        $this->context->leave();
+        $sut->publish(new AggregateIntegrationEvent('a', ['state' => 1]));
+        $sut->flush();
+
+        $messages = $this->outboxMessages();
+        $this->assertCount(1, $messages);
+        $this->assertSame(0, $messages[0]->hops());
+    }
+
     private function createSUT(?IntegrationSettings $settings = null): BufferedIntegrationEventPublisher
     {
         return new BufferedIntegrationEventPublisher(

@@ -28,6 +28,7 @@ class ListPropertiesService
         ), Action::List, $user);
 
         $filter = clone $request;
+        $filter->managerId = $this->authorizer->restrictedManagerId($user) ?? $request->managerId;
 
         $this->expandScopeForDistributor($filter, $user);
 

@@ -19,11 +19,20 @@
     ~ user.username %}
 
 {% block content %}
+    {% if lockedRoles is not empty %}
+        <twig:Alert type="info">{{ 'Los roles {roles} de este usuario se gestionan en el ERP.' | trans({'roles': lockedRoles | map(role => role.value | trans({}, 'roles')) | join(', ')}) }}</twig:Alert>
+    {% endif %}
+
     {{ form_start(form) }}
         <twig:Card>
             <div class="row">
                 <div class="col-12">
                     <twig:View:Field label="{{ 'Nombre de usuario' | trans }}">{{ user.username }}</twig:View:Field>
+
+                    {% if lockedRoles is not empty %}
+                        {% set erpRoles = user.roles | filter(role => role in lockedRoles) %}
+                        <twig:View:Field label="{{ 'Roles del ERP' | trans }}">{{ erpRoles is empty ? '---' : (erpRoles | map(role => role.value | trans({}, 'roles')) | join(', ')) }}</twig:View:Field>
+                    {% endif %}
 
                     {{ form_row(form.roles) }}
                 </div>

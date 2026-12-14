@@ -25,6 +25,7 @@ use App\Shared\Application\CommandBus\Priority;
 use App\Tests\Unit\Assistant\Application\AssistantServiceFixtures;
 use App\Tests\Unit\Assistant\Domain\Model\ActionPlan\ActionPlanMother;
 use App\Tests\Unit\Assistant\Domain\Model\Conversation\ConversationMother;
+use App\Tests\Unit\Assistant\Domain\Model\UsageEntry\UsageEntryMother;
 use App\Tests\Unit\Security\Domain\Model\User\UserMother;
 use PHPUnit\Framework\TestCase;
 
@@ -95,7 +96,7 @@ class ApproveActionPlanServiceTest extends TestCase
 
     public function testTheDailyLimitBlocksTheExecution(): void
     {
-        $this->conversations->add(ConversationMother::answered($this->admin->id(), cost: '6.000000', now: new \DateTimeImmutable('2026-11-11 09:00:00')));
+        $this->usageEntries->add(UsageEntryMother::answer($this->admin->id(), '6.000000', new \DateTimeImmutable('2026-11-11 09:00:00')));
 
         $this->expectException(DailyLimitReachedException::class);
 

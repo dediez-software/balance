@@ -13,8 +13,7 @@ use App\Security\Domain\Model\User\User;
 use App\Shared\Application\Period\DailyPeriod;
 use App\Tests\Unit\Assistant\Application\AssistantServiceFixtures;
 use App\Tests\Unit\Assistant\Application\Conversation\ConversationAuthorizerMother;
-use App\Tests\Unit\Assistant\Domain\Model\ActionPlan\ActionPlanMother;
-use App\Tests\Unit\Assistant\Domain\Model\Conversation\ConversationMother;
+use App\Tests\Unit\Assistant\Domain\Model\UsageEntry\UsageEntryMother;
 use App\Tests\Unit\Security\Domain\Model\User\UserMother;
 use App\Tests\Unit\Security\Domain\Model\User\UserRepositoryMother;
 use PHPUnit\Framework\TestCase;
@@ -37,12 +36,10 @@ class ViewAssistantUsageServiceTest extends TestCase
 
     public function testSumsMessagesAndPlansByDayUserAndModel(): void
     {
-        $this->conversations->add(ConversationMother::answered($this->admin->id(), cost: '1.000000', now: new \DateTimeImmutable('2026-11-11 08:00:00')));
-        $this->conversations->add(ConversationMother::answered($this->superAdmin->id(), cost: '0.500000', now: new \DateTimeImmutable('2026-11-11 09:00:00')));
-        $this->conversations->add(ConversationMother::answered($this->admin->id(), cost: '2.000000', now: new \DateTimeImmutable('2026-11-10 09:00:00')));
-        $plan = ActionPlanMother::executing($this->admin->id(), now: new \DateTimeImmutable('2026-11-11 10:00:00'));
-        $plan->finish(new AssistantUsage('in-memory', 50, 10, 0, 0, '0.250000', 5), new \DateTimeImmutable('2026-11-11 10:01:00'));
-        $this->plans->add($plan);
+        $this->usageEntries->add(UsageEntryMother::answer($this->admin->id(), cost: '1.000000', occurredAt: new \DateTimeImmutable('2026-11-11 08:00:00')));
+        $this->usageEntries->add(UsageEntryMother::answer($this->superAdmin->id(), cost: '0.500000', occurredAt: new \DateTimeImmutable('2026-11-11 09:00:00')));
+        $this->usageEntries->add(UsageEntryMother::answer($this->admin->id(), cost: '2.000000', occurredAt: new \DateTimeImmutable('2026-11-10 09:00:00')));
+        $this->usageEntries->add(UsageEntryMother::execution($this->admin->id(), new AssistantUsage('in-memory', 50, 10, 0, 0, '0.250000', 5), new \DateTimeImmutable('2026-11-11 10:01:00')));
 
         $response = $this->service()(new ViewAssistantUsageRequest(DailyPeriod::week(new \DateTimeImmutable('2026-11-11'))), $this->admin);
 
@@ -58,8 +55,8 @@ class ViewAssistantUsageServiceTest extends TestCase
 
     public function testThePeriodAllIncludesEverything(): void
     {
-        $this->conversations->add(ConversationMother::answered($this->admin->id(), now: new \DateTimeImmutable('2025-01-01 08:00:00')));
-        $this->conversations->add(ConversationMother::answered($this->admin->id(), now: new \DateTimeImmutable('2026-11-11 08:00:00')));
+        $this->usageEntries->add(UsageEntryMother::answer($this->admin->id(), occurredAt: new \DateTimeImmutable('2025-01-01 08:00:00')));
+        $this->usageEntries->add(UsageEntryMother::answer($this->admin->id(), occurredAt: new \DateTimeImmutable('2026-11-11 08:00:00')));
 
         $response = $this->service()(new ViewAssistantUsageRequest(DailyPeriod::all()), $this->admin);
 
@@ -86,6 +83,6 @@ class ViewAssistantUsageServiceTest extends TestCase
         $users = UserRepositoryMother::inMemory();
         $users->add($this->admin);
 
-        return new ViewAssistantUsageService($this->conversations, $this->plans, ConversationAuthorizerMother::create(), new UserFinder($users));
+        return new ViewAssistantUsageService($this->usageEntries, ConversationAuthorizerMother::create(), new UserFinder($users));
     }
 }

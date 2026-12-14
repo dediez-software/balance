@@ -1,4 +1,4 @@
 {% trans with {
-    '{project}': event.projectId,
+    '{project}': event.projectId | e,
     '{user}': element.userId | user_name
 } %}Se ha eliminado el proyecto {project} por el usuario {user}{% endtrans %}

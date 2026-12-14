@@ -1,5 +1,5 @@
 {% trans with {
-    '{sector}': event.sectorId,
-    '{materialityQuestion}': event.materialityQuestionId,
+    '{sector}': event.sectorId | e,
+    '{materialityQuestion}': event.materialityQuestionId | e,
     '{user}': element.userId | user_name
 } %}Se ha asociado el sector {sector} a la pregunta de materialidad {materialityQuestion} por el usuario {user}{% endtrans %}

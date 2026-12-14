@@ -29,6 +29,7 @@ use App\Security\Domain\Model\Account\Account;
 use App\Security\Domain\Model\Account\AccountId;
 use App\Security\Domain\Model\Account\AccountRepository;
 use App\Security\Domain\Model\User\User;
+use App\Security\Domain\Model\User\UserId;
 use App\Shared\Application\CurrentAccount\CurrentAccountIdProvider;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Translation\TranslatableMessage;
@@ -214,6 +215,10 @@ class PropertiesExportationType implements ExportationType
 
     public function isAuthorized(User $user, ?object $filter = null): bool
     {
+        if ($this->authorizer->restrictedManagerId($user) instanceof UserId) {
+            return false;
+        }
+
         if (null === $filter) {
             $subject = new Property(
                 id: PropertyId::generate(),

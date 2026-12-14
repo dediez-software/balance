@@ -1,4 +1,4 @@
 {% trans with {
-    '{process}': event.name,
+    '{process}': event.name | e,
     '{user}': element.userId | user_name
 } %}Se ha traducido el proceso "{process}" por el usuario {user}{% endtrans %}

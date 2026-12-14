@@ -1,4 +1,4 @@
 {% trans with {
-    '{capitalGood}': event.name,
+    '{capitalGood}': event.name | e,
     '{user}': element.userId | user_name
 } %}Se ha actualizado el bien de capital "{capitalGood}" por el usuario {user}{% endtrans %}

@@ -1,4 +1,4 @@
 {% trans with {
-    '{provider}': event.description,
+    '{provider}': event.description | e,
     '{user}': element.userId | user_name
 } %}Se ha actualizado el proveedor "{provider}" por el usuario {user}{% endtrans %}

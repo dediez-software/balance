@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Assistant\Infrastructure\Persistence\Doctrine\Repository;
 
-use App\Assistant\Domain\Model\AssistantUsage;
-use App\Assistant\Domain\Model\AssistantUsageRowBuilder;
 use App\Assistant\Domain\Model\Conversation\Conversation;
 use App\Assistant\Domain\Model\Conversation\ConversationBusyException;
 use App\Assistant\Domain\Model\Conversation\ConversationFilter;
@@ -13,7 +11,6 @@ use App\Assistant\Domain\Model\Conversation\ConversationId;
 use App\Assistant\Domain\Model\Conversation\ConversationRepository;
 use App\Assistant\Domain\Model\Conversation\Message;
 use App\Assistant\Domain\Model\Conversation\MessageId;
-use App\Assistant\Domain\Model\Conversation\MessageRole;
 use App\Assistant\Domain\Model\Conversation\MessageStatus;
 use App\Security\Domain\Model\User\UserId;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -95,53 +92,6 @@ class DoctrineConversationRepository implements ConversationRepository
             ->getQuery()
             ->getSingleScalarResult()
         ;
-    }
-
-    public function costOfUserSince(UserId $userId, \DateTimeImmutable $since): string
-    {
-        $cost = $this->manager->createQueryBuilder()
-            ->select('COALESCE(SUM(m.usage.costUsd), 0)')
-            ->from(Message::class, 'm')
-            ->join('m.conversation', 'c')
-            ->andWhere('c.userId = :userId')
-            ->andWhere('m.createdAt >= :since')
-            ->setParameter('userId', $userId)
-            ->setParameter('since', $since)
-            ->getQuery()
-            ->getSingleScalarResult()
-        ;
-
-        return AssistantUsage::formatCost(is_numeric($cost) ? (float) $cost : 0.0);
-    }
-
-    public function usageRowsBetween(?\DateTimeImmutable $from, ?\DateTimeImmutable $to): array
-    {
-        $qb = $this->manager->createQueryBuilder()
-            ->select('m.createdAt AS createdAt', 'c.userId AS userId', 'm.usage.model AS model', 'm.usage.inputTokens AS inputTokens', 'm.usage.outputTokens AS outputTokens', 'm.usage.costUsd AS costUsd')
-            ->from(Message::class, 'm')
-            ->join('m.conversation', 'c')
-            ->andWhere('m.role = :role')
-            ->setParameter('role', MessageRole::Assistant->value)
-        ;
-
-        if ($from instanceof \DateTimeImmutable) {
-            $qb->andWhere('m.createdAt >= :from')->setParameter('from', $from);
-        }
-
-        if ($to instanceof \DateTimeImmutable) {
-            $qb->andWhere('m.createdAt < :to')->setParameter('to', $to);
-        }
-
-        /** @var list<array{createdAt: \DateTimeImmutable, userId: ?UserId, model: ?string, inputTokens: int, outputTokens: int, costUsd: numeric-string}> $rows */
-        $rows = $qb->getQuery()->getResult(AbstractQuery::HYDRATE_ARRAY);
-
-        $builder = new AssistantUsageRowBuilder();
-
-        foreach ($rows as $row) {
-            $builder->add($row['createdAt'], $row['userId'], $row['model'], (int) $row['inputTokens'], (int) $row['outputTokens'], (string) $row['costUsd']);
-        }
-
-        return $builder->rows();
     }
 
     private function createQueryBuilderFromFilter(ConversationFilter $filter): QueryBuilder

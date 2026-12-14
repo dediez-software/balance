@@ -32,6 +32,7 @@ use App\Security\Domain\Model\RecordedEvent\RecordedEventFilter;
 use App\Security\Domain\Model\RecordedEvent\RecordedEventRepository;
 use App\Security\Domain\Model\SignatureEnvelope\EnvelopeFileStorage;
 use App\Security\Domain\Model\SignatureEnvelope\SignatureEnvelope;
+use App\Security\Domain\Model\SignatureEnvelope\SignatureEnvelopeId;
 use App\Security\Domain\Model\SignatureEnvelope\SignatureEnvelopeRepository;
 use App\Security\Domain\Model\SignatureRequest\DocumentReference;
 use App\Security\Domain\Model\SignatureRequest\NotificationChannel;
@@ -47,16 +48,26 @@ use App\Security\Domain\Model\User\Role;
 use App\Security\Domain\Model\User\TwoFactorMethod;
 use App\Security\Domain\Model\User\User;
 use App\Security\Domain\Model\User\UserId;
+use App\Security\Domain\Model\User\UserRegistered;
 use App\Security\Domain\Model\User\UserRepository;
+use App\Security\Infrastructure\Integration\AccountSynchronizedHandler;
+use App\Security\Infrastructure\Integration\UserSynchronizedHandler;
 use App\Security\Infrastructure\Sso\Bioscore\InMemory\InMemoryBioscoreClient;
 use App\Security\Infrastructure\Sso\Bioscore\InMemory\InMemoryBioscoreJwtDecoder;
 use App\Security\Infrastructure\Sso\InMemory\InMemorySsoProvider;
 use App\Security\Infrastructure\Sso\SsoProviderRegistry;
 use App\Security\Infrastructure\Symfony\Event\UserLogged;
+use App\Security\Infrastructure\Symfony\Security\SecurityUser;
 use App\Security\Infrastructure\Symfony\Security\TwoFactor\InMemoryTotpAuthenticator;
 use App\Security\Infrastructure\Symfony\Security\TwoFactor\InMemoryTwoFactorPolicy;
 use App\Security\Infrastructure\Timestamp\InMemoryTimestampAuthority;
+use App\Shared\Application\Integration\AccountSynchronizationMode;
+use App\Shared\Application\Integration\IntegrationEventHandler;
+use App\Shared\Application\Integration\ReceivedIntegrationEvent;
+use App\Shared\Domain\Event\DomainEventPublisher;
 use App\Shared\Domain\Model\Locale\Locale;
+use App\Shared\Infrastructure\Integration\InMemoryAccountSynchronizationSettings;
+use App\Shared\Infrastructure\Integration\IntegrationContext;
 use App\Shared\Infrastructure\Symfony\Event\EmailListener;
 use App\Tests\Acceptance\Shared\AcceptanceClient;
 use App\Tests\Unit\Security\Domain\Model\Account\AccountMother;
@@ -66,6 +77,7 @@ use App\Tests\Unit\Security\Domain\Model\RecordedEvent\RecordedEventMother;
 use App\Tests\Unit\Security\Domain\Model\SignatureEnvelope\SignatureEnvelopeMother;
 use App\Tests\Unit\Security\Domain\Model\SignatureRequest\SignatureRequestMother;
 use App\Tests\Unit\Security\Domain\Model\User\UserMother;
+use App\Tests\Unit\Shared\Infrastructure\Integration\ReceivedIntegrationEventMother;
 use Behat\Behat\Context\Context;
 use Behat\Behat\Hook\Scope\AfterScenarioScope;
 use Behat\Hook\AfterScenario;
@@ -110,6 +122,8 @@ final class SecurityContext implements Context
         $this->getBioscoreJwtDecoder()->reset();
 
         $this->getTwoFactorPolicy()->reset();
+
+        $this->getSynchronizationSettings()->reset();
     }
 
     private function getUserRepository(): UserRepository
@@ -196,6 +210,15 @@ final class SecurityContext implements Context
         Assert::assertInstanceOf(InMemoryTwoFactorPolicy::class, $policy);
 
         return $policy;
+    }
+
+    private function getSynchronizationSettings(): InMemoryAccountSynchronizationSettings
+    {
+        $settings = $this->client->getContainer()->get(InMemoryAccountSynchronizationSettings::class);
+
+        Assert::assertInstanceOf(InMemoryAccountSynchronizationSettings::class, $settings);
+
+        return $settings;
     }
 
     private function currentCrawler(): Crawler
@@ -517,6 +540,26 @@ final class SecurityContext implements Context
             userId: new UserId($id),
             event: new FolderRegistered(FolderId::generate(), $name),
         ));
+    }
+
+    #[Given('the registration of user :username with id :id has been recorded')]
+    public function theRegistrationOfUserWithIdHasBeenRecorded(string $username, string $id): void
+    {
+        $this->getRecordedEventRepository()->add(RecordedEventMother::from(
+            userId: new UserId($id),
+            event: new UserRegistered(new UserId($id), $username, 'password'),
+        ));
+    }
+
+    #[Given('my remember me cookie identifies :identifier')]
+    public function myRememberMeCookieIdentifies(string $identifier): void
+    {
+        $this->client->setCookie('REMEMBERME', implode(':', [
+            str_replace('\\', '.', SecurityUser::class),
+            base64_encode($identifier),
+            (string) (time() + 3600),
+            'forged-signature',
+        ]));
     }
 
     #[Given('user with id :id has been removed by the assistant execution :executionId')]
@@ -877,6 +920,28 @@ final class SecurityContext implements Context
         $this->setOtpVerifiedInSession($plainValue);
     }
 
+    #[Given('signature request with id :id and account :accountId and token :plainValue and a readable document exists')]
+    public function signatureRequestWithTokenAndReadableDocumentExists(string $id, string $accountId, string $plainValue): void
+    {
+        $path = sprintf('%s/signature-request-%s.pdf', sys_get_temp_dir(), $id);
+
+        $pdf = new \TCPDF();
+        $pdf->AddPage();
+        $pdf->Output($path, 'F');
+
+        $signatureRequest = new SignatureRequest(id: new SignatureRequestId($id));
+        $signatureRequest->register(
+            token: new Token(hash: Token::hashFor($plainValue, $this->signatureAppSecret()), plainValue: $plainValue),
+            documentToSign: DocumentReference::fromPath($path),
+            signer: new Signer(name: 'Test Signer', locale: Locale::Spanish, email: 'signer@example.com'),
+            accountId: new AccountId($accountId),
+        );
+
+        $this->getSignatureRequestRepository()->add($signatureRequest);
+
+        $this->setOtpVerifiedInSession($plainValue);
+    }
+
     #[Given('signed signature request with id :id and account :accountId and token :plainValue exists')]
     public function signedSignatureRequestWithTokenExists(string $id, string $accountId, string $plainValue): void
     {
@@ -945,6 +1010,46 @@ final class SecurityContext implements Context
         );
 
         $this->getSignatureRequestRepository()->add($signatureRequest);
+    }
+
+    #[When('I accept the document and sign it')]
+    public function iAcceptTheDocumentAndSignIt(): void
+    {
+        $this->submitTheSignature(['accepted' => '1']);
+    }
+
+    #[When('I accept the document with the manipulated text :text and sign it')]
+    public function iAcceptTheDocumentWithTheManipulatedTextAndSignIt(string $text): void
+    {
+        $this->submitTheSignature(['accepted' => '1', 'acceptance_text' => $text]);
+    }
+
+    /** @param array<string, string> $values */
+    private function submitTheSignature(array $values): void
+    {
+        $form = $this->client->getCrawler()->filter('form')->form();
+
+        $this->client->requestWithFiles($form->getMethod(), $form->getUri(), [...$form->getPhpValues(), ...$values]);
+    }
+
+    #[Then('the signer :position of signature envelope :id has accepted the text :text in :locale')]
+    public function theSignerOfSignatureEnvelopeHasAcceptedTheText(int $position, string $id, string $text, string $locale): void
+    {
+        $signer = $this->getSignatureEnvelopeRepository()->find(new SignatureEnvelopeId($id))?->signerAt($position);
+
+        Assert::assertTrue($signer?->isSigned());
+        Assert::assertSame($text, $signer->acceptanceText());
+        Assert::assertSame($locale, $signer->acceptanceLocale()?->value);
+        Assert::assertSame(hash('sha256', $text), $signer->acceptanceTextSha256());
+    }
+
+    #[Then('the signature request :id has been signed accepting the text :text')]
+    public function theSignatureRequestHasBeenSignedAcceptingTheText(string $id, string $text): void
+    {
+        $signatureRequest = $this->getSignatureRequestRepository()->find(new SignatureRequestId($id));
+
+        Assert::assertTrue($signatureRequest?->isSigned());
+        Assert::assertSame(hash('sha256', $text), $signatureRequest->signatureProof()?->acceptanceTextSha256());
     }
 
     #[Then('the signed document of signature request :id is unchanged')]
@@ -1498,5 +1603,132 @@ final class SecurityContext implements Context
     public function theBioscoreSsoTokenDecodesToEmail(string $email): void
     {
         $this->getBioscoreJwtDecoder()->setEmail($email);
+    }
+
+    #[Given('this platform is a synchronization replica')]
+    public function thisPlatformIsASynchronizationReplica(): void
+    {
+        $this->getSynchronizationSettings()->changeMode(AccountSynchronizationMode::Replica);
+    }
+
+    #[When('the source synchronizes account :name with ref :ref granted :granted and active :active')]
+    public function theSourceSynchronizesAccount(string $name, string $ref, string $granted, string $active): void
+    {
+        $this->handleIncomingEvent(
+            $this->client->getContainer()->get(AccountSynchronizedHandler::class),
+            $this->synchronizationEvent(AccountSynchronizedHandler::TYPE, $ref, $ref, [
+                'accountRef' => $ref,
+                'name' => $name,
+                'active' => 'true' === $active,
+                'removed' => false,
+                'type' => 'Standard',
+                'consultantAccountRef' => null,
+                'platforms' => [
+                    ['platform' => $this->platform(), 'granted' => 'true' === $granted, 'accountId' => null],
+                ],
+            ]),
+        );
+    }
+
+    #[When('the source synchronizes user :username of account ref :accountRef with ref :ref granted :granted and roles :roles')]
+    public function theSourceSynchronizesUser(string $username, string $accountRef, string $ref, string $granted, string $roles): void
+    {
+        $this->handleIncomingEvent(
+            $this->client->getContainer()->get(UserSynchronizedHandler::class),
+            $this->synchronizationEvent(UserSynchronizedHandler::TYPE, $ref, $accountRef, [
+                'userRef' => $ref,
+                'accountRef' => $accountRef,
+                'username' => $username,
+                'removed' => false,
+                'platforms' => [
+                    [
+                        'platform' => $this->platform(),
+                        'granted' => 'true' === $granted,
+                        'roles' => array_values(array_filter(array_map('trim', explode(',', $roles)))),
+                        'accountId' => null,
+                        'userId' => null,
+                    ],
+                ],
+            ]),
+        );
+    }
+
+    #[Then('the account :name is linked to ref :ref')]
+    public function theAccountIsLinkedToRef(string $name, string $ref): void
+    {
+        $account = $this->getAccountRepository()->findByReference($ref);
+
+        Assert::assertNotNull($account);
+        Assert::assertSame($name, $account->name());
+    }
+
+    #[Then('the user :username is linked to ref :ref')]
+    public function theUserIsLinkedToRef(string $username, string $ref): void
+    {
+        $user = $this->getUserRepository()->findByReference($ref);
+
+        Assert::assertNotNull($user);
+        Assert::assertSame($username, $user->username());
+    }
+
+    #[Then('the form field :name is disabled')]
+    public function theFormFieldIsDisabled(string $name): void
+    {
+        $field = $this->client->getCrawler()->filter(sprintf('[name*="%s"]', $name));
+
+        Assert::assertGreaterThan(0, $field->count(), sprintf('Form field "%s" not found in the page', $name));
+        Assert::assertNotNull($field->attr('disabled'), sprintf('Form field "%s" is not disabled', $name));
+    }
+
+    #[Then('the form field :name does not offer :label')]
+    public function theFormFieldDoesNotOffer(string $name, string $label): void
+    {
+        $field = $this->client->getCrawler()->filter(sprintf('[name*="%s"]', $name));
+
+        Assert::assertGreaterThan(0, $field->count(), sprintf('Form field "%s" not found in the page', $name));
+        Assert::assertNotContains($label, $field->filter('option')->each(static fn(Crawler $option): string => trim($option->text())));
+    }
+
+    private function platform(): string
+    {
+        return $this->client->getContainer()->getParameter('shared.integration.platform');
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    private function synchronizationEvent(string $type, string $aggregateId, string $accountRef, array $payload): ReceivedIntegrationEvent
+    {
+        return ReceivedIntegrationEventMother::from(
+            type: $type,
+            source: $this->getSynchronizationSettings()->source(),
+            sequence: random_int(1, PHP_INT_MAX),
+            aggregateId: $aggregateId,
+            accountRef: $accountRef,
+            payload: $payload,
+        );
+    }
+
+    private function handleIncomingEvent(mixed $handler, ReceivedIntegrationEvent $event): void
+    {
+        Assert::assertInstanceOf(IntegrationEventHandler::class, $handler);
+
+        $context = $this->client->getContainer()->get(IntegrationContext::class);
+        Assert::assertInstanceOf(IntegrationContext::class, $context);
+
+        $context->enter($event);
+        DomainEventPublisher::instance()->lock();
+
+        try {
+            $handler->handle($event, $this->getUserByUsername('admin@dediez.software'));
+
+            DomainEventPublisher::instance()->unlock();
+        } catch (\Throwable $exception) {
+            DomainEventPublisher::instance()->clearPending();
+
+            throw $exception;
+        } finally {
+            $context->leave();
+        }
     }
 }

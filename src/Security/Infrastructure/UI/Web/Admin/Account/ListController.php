@@ -6,7 +6,11 @@ namespace App\Security\Infrastructure\UI\Web\Admin\Account;
 
 use App\Security\Application\Account\List\ListAccountsRequest;
 use App\Security\Application\Account\List\ListAccountsService;
+use App\Security\Application\Action;
+use App\Security\Application\Synchronization\ReplicaManagementPolicy;
 use App\Security\Application\UnauthorizedActionException;
+use App\Security\Domain\Model\Account\Account;
+use App\Security\Domain\Model\Account\AccountId;
 use App\Security\Infrastructure\Symfony\Form\BulkAccountType;
 use App\Security\Infrastructure\Symfony\Form\ListAccountsType;
 use App\Security\Infrastructure\Symfony\Security\LoggedUser;
@@ -26,7 +30,7 @@ class ListController extends AbstractController
     use FilterTrait;
     use BulkTrait;
 
-    public function __invoke(ListAccountsService $listAccounts, LoggedUser $loggedUser, Request $request): Response
+    public function __invoke(ListAccountsService $listAccounts, LoggedUser $loggedUser, Request $request, ReplicaManagementPolicy $replicaPolicy): Response
     {
         [$filter, $form] = $this->filter($request, fn(): ListAccountsRequest => new ListAccountsRequest(), ListAccountsType::class);
 
@@ -36,18 +40,23 @@ class ListController extends AbstractController
             throw $this->createAccessDeniedException($exception->getMessage());
         }
 
-        $bulkForm = $this->createForm(BulkAccountType::class, new BulkAccountRequest(), [
-            'elements' => $response->accounts,
-        ]);
+        $bulkForm = null;
 
-        $needsRedirect = $this->bulkActions($request, $bulkForm, $loggedUser());
+        if (!$replicaPolicy->locksAccounts()) {
+            $bulkForm = $this->createForm(BulkAccountType::class, new BulkAccountRequest(), [
+                'elements' => $response->accounts,
+            ]);
 
-        if ($needsRedirect) {
-            return $this->redirect($request->getRequestUri());
+            $needsRedirect = $this->bulkActions($request, $bulkForm, $loggedUser());
+
+            if ($needsRedirect) {
+                return $this->redirect($request->getRequestUri());
+            }
         }
 
         return $this->render('@security/admin/accounts/list.html.twig', [
             'bulkForm' => $bulkForm,
+            'canRegister' => $this->isGranted(Action::Register->value, new Account(AccountId::generate())),
             'accounts' => $response->accounts,
             'totalResults' => $response->totalResults,
             'form' => $form->createView(),

@@ -1,5 +1,5 @@
 {% trans with {
-    '{year}': event.emissionFactor.year ~ '',
-    '{id}': event.gdOFactorId,
+    '{year}': (event.emissionFactor.year ~ '') | e,
+    '{id}': event.gdOFactorId | e,
     '{user}': element.userId | user_name
 } %}Se ha añadido el factor de emisión del año {year} al factor GdO {id} por el usuario {user}{% endtrans %}

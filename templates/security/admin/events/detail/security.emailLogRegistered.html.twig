@@ -1,5 +1,5 @@
 {% trans with {
-    '{subject}': event.subject,
-    '{recipient}': event.recipientEmail,
-    '{status}': event.status.value | trans({}, 'emailLogStatus')
+    '{subject}': event.subject | e,
+    '{recipient}': event.recipientEmail | e,
+    '{status}': event.status.value | trans({}, 'emailLogStatus') | e
 } %}Registrado email con asunto "{subject}" a {recipient} ({status}){% endtrans %}

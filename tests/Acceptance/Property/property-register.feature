@@ -204,3 +204,12 @@ Feature:
         }
         """
         Then the status code should be 403
+
+    Scenario: As a manager, I can't register properties
+        Given account "MyCompany" with id "mycompany" exists
+        Given user "ana@dediez.software" with role "ROLE_USER" with id "ana" of account "mycompany" exists
+        Given property "Hotel" with id "111" of account "mycompany" exists
+        Given property "111" is managed by user "ana"
+        When I am logged as "ana@dediez.software"
+        When I go to "/es/properties/register"
+        Then the response status should be 403

@@ -1,0 +1,5 @@
+{% trans with {
+    '{actor}': element.userId | user_name,
+    '{manager}': event.userId | user_name,
+    '{property}': ((event.propertyId | property_name) ?: event.propertyId) | e
+} %}{actor} ha asignado a {manager} como gestor de la propiedad {property}{% endtrans %}

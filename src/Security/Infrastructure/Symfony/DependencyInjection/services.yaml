@@ -110,6 +110,8 @@ services:
     App\Security\Application\Branding\Resolve\BrandingResolver:
         alias: App\Security\Application\Branding\Resolve\ResolveBrandingService
 
+    App\Security\Application\User\Synchronize\SynchronizedRoleCatalog: '@App\Security\Infrastructure\Integration\DefaultSynchronizedRoleCatalog'
+
     App\Security\Domain\Model\SignatureRequest\PdfSigner:
         alias: App\Security\Infrastructure\Pdf\HmacPdfSigner
 
@@ -122,6 +124,13 @@ services:
 
     App\Security\Domain\Model\SignatureEnvelope\EnvelopeFileStorage:
         alias: App\Security\Infrastructure\FileStorage\LocalEnvelopeFileStorage
+
+    App\Security\Infrastructure\Signature\TranslatedAcceptanceTextProvider:
+        arguments:
+            $translator: '@translator'
+
+    App\Security\Application\Signature\AcceptanceTextProvider:
+        alias: App\Security\Infrastructure\Signature\TranslatedAcceptanceTextProvider
 
     App\Security\Domain\Model\SignatureEnvelope\AuditTrailGenerator:
         alias: App\Security\Infrastructure\Pdf\TcpdfAuditTrailGenerator

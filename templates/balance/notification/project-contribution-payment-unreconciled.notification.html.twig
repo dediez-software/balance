@@ -1,12 +1,12 @@
 <p>
     {% trans with {
-        '{status}': status,
-        '{email}': contributorEmail
+        '{status}': status | e,
+        '{email}': contributorEmail | e
     } -%}
         Se ha recibido el pago de una aportación que ya estaba {status}. El crédito reservado se liberó, así que hay que revisarla manualmente. Aportante: {email}.
     {%- endtrans %}
     {% if totalAmount %}
-        {% trans with {'{total}': totalAmount | number_format(2, ',', '.'), '{currency}': currency} -%}Importe: {total} {currency}.{%- endtrans %}
+        {% trans with {'{total}': totalAmount | number_format(2, ',', '.'), '{currency}': currency | e} -%}Importe: {total} {currency}.{%- endtrans %}
     {% endif %}
 </p>
 <p>

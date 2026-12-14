@@ -7,7 +7,9 @@ namespace App\Tests\Unit\Security\Domain\Model\Account;
 use App\Security\Domain\Model\Account\AccountConsultantStatusChanged;
 use App\Security\Domain\Model\Account\AccountDistributorStatusChanged;
 use App\Security\Domain\Model\Account\AccountId;
+use App\Security\Domain\Model\Account\AccountReferenceLinked;
 use App\Security\Domain\Model\Account\AccountRegistered;
+use App\Security\Domain\Model\Account\AccountRestored;
 use App\Security\Domain\Model\Account\AccountType;
 use App\Security\Domain\Model\Account\MultipleAccountTypesException;
 use App\Shared\Domain\Event\DomainEventId;
@@ -158,6 +160,30 @@ class AccountEventsTest extends TestCase
         $this->assertTrue($payload['distributor']);
         $this->assertTrue($rebuilt->distributor());
         $this->assertSame(AccountType::Distributor, $rebuilt->type());
+    }
+
+    public function testAccountReferenceLinkedPayloadRoundTrip(): void
+    {
+        $event = new AccountReferenceLinked(
+            accountId: AccountId::generate(),
+            accountRef: 'erp-account-1',
+        );
+
+        $rebuilt = AccountReferenceLinked::rebuildFromPayload($event->id(), $event->occurredOn(), $event->payload());
+
+        $this->assertTrue($event->accountId()->equals($rebuilt->accountId()));
+        $this->assertSame('erp-account-1', $rebuilt->accountRef());
+    }
+
+    public function testAccountRestoredPayloadRoundTrip(): void
+    {
+        $event = new AccountRestored(
+            accountId: AccountId::generate(),
+        );
+
+        $rebuilt = AccountRestored::rebuildFromPayload($event->id(), $event->occurredOn(), $event->payload());
+
+        $this->assertTrue($event->accountId()->equals($rebuilt->accountId()));
     }
 
     /**

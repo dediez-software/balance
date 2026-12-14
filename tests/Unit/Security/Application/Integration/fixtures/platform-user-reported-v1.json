@@ -1,0 +1,8 @@
+{
+  "userId": "48211",
+  "userRef": "5b0f6a52-7f0e-4d8e-9a43-6c2a3d1f9e10",
+  "accountId": "1532",
+  "username": "ana@hotelesejemplo.com",
+  "roles": ["ROLE_OWNER", "ROLE_CONSUMPTION_MANAGER"],
+  "active": true
+}

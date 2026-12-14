@@ -1,12 +1,12 @@
 <p>
     {% if account is not empty %}
         {% trans with {
-            '{user}': username,
-            '{account}': account | account_name
+            '{user}': username | e,
+            '{account}': account | account_name | e
         } -%}Se ha dado de alta tu usuario {user} en la cuenta {account}.{%- endtrans %}
     {% else %}
         {% trans with {
-            '{user}': username,
+            '{user}': username | e,
         } -%}Se ha dado de alta tu usuario {user} sin cuenta asignada.{%- endtrans %}
     {% endif %}
 </p>

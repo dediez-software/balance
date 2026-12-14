@@ -1,5 +1,5 @@
 {% trans with {
-    '{year}': event.year ~ '',
-    '{machineryFuel}': event.machineryFuelId,
+    '{year}': (event.year ~ '') | e,
+    '{machineryFuel}': event.machineryFuelId | e,
     '{user}': element.userId | user_name
 } %}Se ha eliminado el factor de emisión del año {year} del combustible de maquinaria {machineryFuel} por el usuario {user}{% endtrans %}

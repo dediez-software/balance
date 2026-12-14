@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Assistant\Domain\Model\ActionPlan;
 
-use App\Assistant\Domain\Model\AssistantUsageRow;
-use App\Security\Domain\Model\User\UserId;
-
 interface ActionPlanRepository
 {
     public function find(ActionPlanId $id): ?ActionPlan;
@@ -22,9 +19,4 @@ interface ActionPlanRepository
     public function findByFilter(ActionPlanFilter $filter): array;
 
     public function totalResultsByFilter(ActionPlanFilter $filter): int;
-
-    public function costOfUserSince(UserId $userId, \DateTimeImmutable $since): string;
-
-    /** @return list<AssistantUsageRow> */
-    public function usageRowsBetween(?\DateTimeImmutable $from, ?\DateTimeImmutable $to): array;
 }

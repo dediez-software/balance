@@ -1,18 +1,18 @@
 {% if threshold >= 100 %}
-    <h3>{% trans with {'{project}': projectName} -%}Se ha quedado sin crédito en el proyecto {project}{%- endtrans -%}</h3>
+    <h3>{% trans with {'{project}': projectName | e} -%}Se ha quedado sin crédito en el proyecto {project}{%- endtrans -%}</h3>
     <p>
         {% trans with {
-            '{project}': projectName,
+            '{project}': projectName | e,
             '{purchased}': purchasedTonnes | number_format(4, ',', '.')
         } -%}
             Se ha agotado el crédito de su última compra en el proyecto {project}: ha consumido las {purchased} t compradas. Las nuevas compensaciones no podrán respaldarse hasta que compre más crédito.
         {%- endtrans %}
     </p>
 {% elseif threshold >= 90 %}
-    <h3>{% trans with {'{project}': projectName} -%}Su crédito en el proyecto {project} está casi agotado{%- endtrans -%}</h3>
+    <h3>{% trans with {'{project}': projectName | e} -%}Su crédito en el proyecto {project} está casi agotado{%- endtrans -%}</h3>
     <p>
         {% trans with {
-            '{project}': projectName,
+            '{project}': projectName | e,
             '{available}': availableTonnes | number_format(4, ',', '.'),
             '{purchased}': purchasedTonnes | number_format(4, ',', '.')
         } -%}
@@ -20,10 +20,10 @@
         {%- endtrans %}
     </p>
 {% else %}
-    <h3>{% trans with {'{project}': projectName} -%}Le queda poco crédito en el proyecto {project}{%- endtrans -%}</h3>
+    <h3>{% trans with {'{project}': projectName | e} -%}Le queda poco crédito en el proyecto {project}{%- endtrans -%}</h3>
     <p>
         {% trans with {
-            '{project}': projectName,
+            '{project}': projectName | e,
             '{available}': availableTonnes | number_format(4, ',', '.'),
             '{purchased}': purchasedTonnes | number_format(4, ',', '.')
         } -%}
@@ -33,7 +33,7 @@
 {% endif %}
 <p>
     {% trans with {
-        '{reference}': purchaseReference,
+        '{reference}': purchaseReference | e,
         '{consumed}': consumedTonnes | number_format(4, ',', '.'),
         '{projectAvailable}': projectAvailableTonnes | number_format(4, ',', '.')
     } -%}

@@ -1,13 +1,13 @@
 <p>
     {% trans with {
-        '{project}': projectName,
-        '{tonnes}': purchasedTonnes,
-        '{reference}': reference
+        '{project}': projectName | e,
+        '{tonnes}': (purchasedTonnes ~ '') | e,
+        '{reference}': reference | e
     } -%}
         Se le han asignado {tonnes} toneladas de CO2 del proyecto {project} (identificador {reference}).
     {%- endtrans %}
     {% if projectMitecoId %}
-        {% trans with {'{mitecoId}': projectMitecoId} -%}(Registro Miteco {mitecoId}){%- endtrans %}
+        {% trans with {'{mitecoId}': projectMitecoId | e} -%}(Registro Miteco {mitecoId}){%- endtrans %}
     {% endif %}
 </p>
 <p>

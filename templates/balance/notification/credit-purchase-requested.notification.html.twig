@@ -1,12 +1,12 @@
 <p>
     {% trans with {
-        '{project}': projectName,
-        '{tonnes}': requestedTonnes
+        '{project}': projectName | e,
+        '{tonnes}': (requestedTonnes ~ '') | e
     } -%}
         Se ha solicitado la compra de {tonnes} toneladas de CO2 para el proyecto {project}.
     {%- endtrans %}
     {% if projectMitecoId %}
-        {% trans with {'{mitecoId}': projectMitecoId} -%}(Registro Miteco {mitecoId}){%- endtrans %}
+        {% trans with {'{mitecoId}': projectMitecoId | e} -%}(Registro Miteco {mitecoId}){%- endtrans %}
     {% endif %}
 </p>
 {% if requestedTotal is defined and requestedTotal is not null %}

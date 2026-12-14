@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Security\Infrastructure\UI\Web\Admin\User;
 
 use App\Security\Application\Action;
+use App\Security\Application\Synchronization\ReplicaManagementPolicy;
 use App\Security\Application\UnauthorizedActionException;
 use App\Security\Domain\Model\User\User;
 use App\Security\Domain\Model\User\UserId;
@@ -29,12 +30,17 @@ class RegisterController extends AbstractController
     public function __invoke(
         LoggedUser $loggedUser,
         Request $request,
+        ReplicaManagementPolicy $replicaPolicy,
     ): Response {
         $user = new User(UserId::generate());
 
         $this->denyAccessUnlessGranted(Action::Register->value, $user);
 
-        $form = $this->createForm(AdminRegisterUserType::class);
+        $synchronized = $replicaPolicy->locksAccounts();
+
+        $form = $this->createForm(AdminRegisterUserType::class, null, [
+            'allow_account' => !$synchronized,
+        ]);
 
         $performBy = $loggedUser();
 
@@ -42,7 +48,7 @@ class RegisterController extends AbstractController
 
             $needsRedirect = $this->register($request, $form, fn(FormInterface $form): bool => $this->registerUser(
                 form: $form,
-                account: $form->get('account')->getData(),
+                account: $form->has('account') ? $form->get('account')->getData() : null,
                 performBy: $performBy,
                 preferredLocale: $form->get('preferredLocale')->getData() ?: null,
             ));
@@ -56,6 +62,7 @@ class RegisterController extends AbstractController
 
         return $this->render('@security/admin/users/register.html.twig', [
             'form' => $form->createView(),
+            'synchronized' => $synchronized,
         ]);
     }
 }

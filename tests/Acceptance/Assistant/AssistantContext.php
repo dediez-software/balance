@@ -15,8 +15,13 @@ use App\Assistant\Domain\Model\Conversation\ConversationId;
 use App\Assistant\Domain\Model\Conversation\ConversationRepository;
 use App\Assistant\Domain\Model\Conversation\MessageId;
 use App\Assistant\Domain\Model\Conversation\MessageKind;
+use App\Assistant\Domain\Model\UsageEntry\UsageEntry;
+use App\Assistant\Domain\Model\UsageEntry\UsageEntryId;
+use App\Assistant\Domain\Model\UsageEntry\UsageEntryRepository;
+use App\Assistant\Domain\Model\UsageEntry\UsageSource;
 use App\Assistant\Infrastructure\Persistence\InMemory\Repository\InMemoryActionPlanRepository;
 use App\Assistant\Infrastructure\Persistence\InMemory\Repository\InMemoryConversationRepository;
+use App\Assistant\Infrastructure\Persistence\InMemory\Repository\InMemoryUsageEntryRepository;
 use App\Assistant\Infrastructure\Storage\InMemoryConversationAttachmentStorage;
 use App\Security\Domain\Model\User\User;
 use App\Security\Domain\Model\User\UserRepository;
@@ -27,6 +32,7 @@ use App\Shared\Application\Ai\Agent\AiAgentRole;
 use App\Shared\Application\Ai\Agent\AiAgentStep;
 use App\Shared\Application\Ai\Agent\AiStopReason;
 use App\Shared\Application\Ai\Agent\AiToolCall;
+use App\Shared\Application\Ai\AiProvider;
 use App\Shared\Application\Ai\AiUsage;
 use App\Shared\Domain\Event\DomainEventPublisher;
 use App\Shared\Infrastructure\Ai\InMemoryAiAgentClient;
@@ -64,6 +70,7 @@ final class AssistantContext implements Context
     {
         $this->getConversationRepository()->clear();
         $this->getPlanRepository()->clear();
+        $this->getUsageEntryRepository()->clear();
         $this->getAgentClient()->reset();
         $this->getAttachmentStorage()->reset();
     }
@@ -168,6 +175,7 @@ final class AssistantContext implements Context
         $user = $this->user($username);
         $now = new \DateTimeImmutable();
         $messageId = MessageId::generate();
+        $usage = new AssistantUsage('in-memory', 0, 0, 0, 0, $amount, 0);
 
         DomainEventPublisher::instance()->lock();
 
@@ -175,8 +183,9 @@ final class AssistantContext implements Context
         $conversation->start($user->id(), $now->modify('-1 hour'));
         $conversation->addUserMessage(MessageId::generate(), 'Consulta anterior', '', '', 'Europe/Madrid', $now->modify('-1 hour'));
         $conversation->addPendingAssistantMessage($messageId, MessageKind::Text, $now->modify('-1 hour'));
-        $conversation->completeMessage($messageId, 'Respuesta anterior', MessageKind::Text, null, new AssistantUsage('in-memory', 0, 0, 0, 0, $amount, 0), $now->modify('-1 hour'));
+        $conversation->completeMessage($messageId, 'Respuesta anterior', MessageKind::Text, null, $usage, $now->modify('-1 hour'));
         $this->getConversationRepository()->add($conversation);
+        $this->getUsageEntryRepository()->add(new UsageEntry(UsageEntryId::generate(), $user->id(), UsageSource::Answer, (string) $messageId, $usage, $now));
 
         DomainEventPublisher::instance()->clearPending();
     }
@@ -331,6 +340,22 @@ final class AssistantContext implements Context
         }
 
         Assert::assertSame($count, $total);
+    }
+
+    #[Then('the assistant has made :count requests')]
+    public function theAssistantHasMadeRequests(int $count): void
+    {
+        Assert::assertCount($count, $this->getAgentClient()->requests());
+    }
+
+    #[Given('the assistant will call the tool :tool spending :amount USD')]
+    public function theAssistantWillCallTheToolSpending(string $tool, string $amount): void
+    {
+        $this->getAgentClient()->enqueueStep(new AiAgentStep(
+            new AiAgentMessage(AiAgentRole::Assistant, [AiAgentBlock::toolUse(sprintf('toolu_%d', ++$this->calls), $tool, [])]),
+            new AiUsage(AiProvider::Anthropic, 'in-memory', 100, 20, costUsd: (float) $amount),
+            AiStopReason::ToolUse,
+        ));
     }
 
     #[Then('the last assistant request contains the document :name')]
@@ -558,6 +583,15 @@ final class AssistantContext implements Context
         $repository = $this->client->getContainer()->get(ActionPlanRepository::class);
 
         Assert::assertInstanceOf(InMemoryActionPlanRepository::class, $repository);
+
+        return $repository;
+    }
+
+    private function getUsageEntryRepository(): InMemoryUsageEntryRepository
+    {
+        $repository = $this->client->getContainer()->get(UsageEntryRepository::class);
+
+        Assert::assertInstanceOf(InMemoryUsageEntryRepository::class, $repository);
 
         return $repository;
     }

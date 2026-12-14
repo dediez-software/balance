@@ -14,6 +14,10 @@ interface UserRepository
 
     public function find(UserId $userId): ?User;
 
+    public function findIncludingRemoved(UserId $userId): ?User;
+
+    public function findByReference(string $userRef): ?User;
+
     public function findByUsername(string $username): ?User;
 
     public function findByRecoverToken(RecoverToken $recoverToken): ?User;

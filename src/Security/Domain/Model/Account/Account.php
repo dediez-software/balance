@@ -29,6 +29,7 @@ class Account implements \Stringable
         protected AccountReportPermissions $reportPermissions = new AccountReportPermissions(),
         protected AccountFeatures $features = new AccountFeatures(),
         protected bool $apiTokensEnabled = false,
+        protected ?string $accountRef = null,
     ) {
         $this->events = $events;
     }
@@ -86,6 +87,11 @@ class Account implements \Stringable
     public function consultantAccountId(): ?AccountId
     {
         return $this->consultantAccountId;
+    }
+
+    public function accountRef(): ?string
+    {
+        return $this->accountRef;
     }
 
     public function isDistributor(): bool
@@ -276,6 +282,41 @@ class Account implements \Stringable
         );
     }
 
+    public function linkReference(string $accountRef): void
+    {
+        if ('' === trim($accountRef)) {
+            throw new \InvalidArgumentException('The account reference cannot be empty');
+        }
+
+        if ($accountRef === $this->accountRef) {
+            return;
+        }
+
+        if (null !== $this->accountRef) {
+            throw AccountAlreadyLinkedException::toAnotherReference($this->id(), $this->accountRef, $accountRef);
+        }
+
+        $this->recordApplyAndPublish(
+            new AccountReferenceLinked(
+                accountId: $this->id(),
+                accountRef: $accountRef,
+            ),
+        );
+    }
+
+    public function restore(): void
+    {
+        if (!$this->removed) {
+            return;
+        }
+
+        $this->recordApplyAndPublish(
+            new AccountRestored(
+                accountId: $this->id(),
+            ),
+        );
+    }
+
     public function applyAccountRegistered(AccountRegistered $event): void
     {
         $this->name = $event->name();
@@ -342,6 +383,17 @@ class Account implements \Stringable
     {
         $this->removed = true;
         $this->removedAt = new \DateTimeImmutable('NOW');
+    }
+
+    public function applyAccountReferenceLinked(AccountReferenceLinked $event): void
+    {
+        $this->accountRef = $event->accountRef();
+    }
+
+    public function applyAccountRestored(AccountRestored $event): void
+    {
+        $this->removed = false;
+        $this->removedAt = null;
     }
 
     public function __toString(): string

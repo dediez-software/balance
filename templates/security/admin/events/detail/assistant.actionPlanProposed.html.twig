@@ -4,7 +4,7 @@
         <li>
             {{ step.label | trans }}:
             {% for argument in step.arguments %}
-                {{ argument.name }} = {% if argument.fromStep %}{% trans with {'{step}': argument.fromStep} %}resultado del paso {step}{% endtrans %}{% else %}{{ argument.display ?? argument.value }}{% endif %}{{ not loop.last ? ', ' }}
+                {{ argument.name }} = {% if argument.fromStep %}{% trans with {'{step}': argument.fromStep | e} %}resultado del paso {step}{% endtrans %}{% else %}{{ argument.display ?? argument.value }}{% endif %}{{ not loop.last ? ', ' }}
             {% endfor %}
         </li>
     {% endfor %}

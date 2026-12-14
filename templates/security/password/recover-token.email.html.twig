@@ -4,7 +4,7 @@
     <h3>{% trans -%}Se ha solicitado recuperar la contraseña:{%- endtrans -%}</h3>
     <p>
         {% trans with {
-            '{user}': username
+            '{user}': username | e
         } -%}Se ha solicitado la recuperación de la contraseña para la cuenta de {user}.{%- endtrans %}
     </p>
     <p>{% trans -%}Puede recuperar su contraseña visitando el siguiente enlace:{%- endtrans %}</p>

@@ -9,6 +9,7 @@ use App\Security\Application\SignatureEnvelope\Sign\SignSignatureEnvelopeService
 use App\Security\Domain\Model\SignatureEnvelope\DocumentModifiedException;
 use App\Security\Domain\Model\SignatureEnvelope\SignerAlreadySignedException;
 use App\Security\Domain\Model\SignatureEnvelope\SigningContext;
+use App\Security\Domain\Model\SignatureRequest\AcceptanceRequiredException;
 use App\Security\Domain\Model\SignatureRequest\SignatureTokenInvalidException;
 use App\Security\Domain\Model\SignatureRequest\SigningWhileImpersonatingException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -46,7 +47,7 @@ class SignController extends AbstractController
         try {
             $response = $signSignatureEnvelope(new SignSignatureEnvelopeRequest(
                 tokenPlainValue: $token,
-                acceptanceText: $request->request->getString('acceptance_text'),
+                accepted: '1' === $request->request->getString('accepted'),
                 context: new SigningContext(
                     ip: $request->getClientIp() ?? '',
                     userAgent: $request->headers->get('User-Agent') ?? '',
@@ -59,6 +60,10 @@ class SignController extends AbstractController
             return $this->render('@security/public/signing/invalid.html.twig', [], new Response('', Response::HTTP_NOT_FOUND));
         } catch (SignerAlreadySignedException) {
             return $this->redirectToRoute('public_signing_view', ['token' => $token]);
+        } catch (AcceptanceRequiredException) {
+            return $this->render('@security/public/signing/acceptance-required.html.twig', [
+                'returnUrl' => $this->generateUrl('public_signing_view', ['token' => $token]),
+            ], new Response('', Response::HTTP_UNPROCESSABLE_ENTITY));
         } catch (DocumentModifiedException) {
             return $this->render('@security/public/signing/document-modified.html.twig', [], new Response('', Response::HTTP_CONFLICT));
         }

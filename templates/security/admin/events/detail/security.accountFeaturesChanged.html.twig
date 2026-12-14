@@ -12,13 +12,13 @@
 {% endfor %}
 {% if features is empty %}
     {% trans with {
-        '{account}': event.accountId | account_name,
+        '{account}': event.accountId | account_name | e,
         '{user}': element.userId | user_name
     } %}Desactivadas todas las funcionalidades de la cuenta {account} por el usuario {user}{% endtrans %}
 {% else %}
     {% trans with {
-        '{account}': event.accountId | account_name,
+        '{account}': event.accountId | account_name | e,
         '{user}': element.userId | user_name,
-        '{features}': features | join(', ')
+        '{features}': features | join(', ') | e
     } %}Cambiadas las funcionalidades de la cuenta {account} por el usuario {user}: {features}{% endtrans %}
 {% endif %}

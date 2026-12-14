@@ -1,5 +1,5 @@
 {% trans with {
-    '{threshold}': event.relevanceThresholdPercent,
-    '{rule}': event.highMagnitudeForcesInclusion | show_field_value | trans,
+    '{threshold}': (event.relevanceThresholdPercent ~ '') | e,
+    '{rule}': event.highMagnitudeForcesInclusion | show_field_value | trans | e,
     '{user}': element.userId | user_name
 } %}Se ha registrado la configuración de materialidad (umbral {threshold} %, magnitud alta obliga a calcular: {rule}) por el usuario {user}{% endtrans %}

@@ -1,6 +1,6 @@
 <h3>{% trans -%}Incidencias en el libro mayor{%- endtrans -%}</h3>
 <p>
-    {% trans with {'{findings}': findingsCount, '{contributions}': checkedContributions} -%}
+    {% trans with {'{findings}': (findingsCount ~ '') | e, '{contributions}': (checkedContributions ~ '') | e} -%}
         La revisión automática del libro mayor ha encontrado {findings} incidencia(s) sobre {contributions} aportación(es) revisadas. No se ha modificado ningún asiento: revíselas y corríjalas manualmente.
     {%- endtrans %}
 </p>

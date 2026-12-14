@@ -26,7 +26,7 @@ class AssistantMarkdownExtension extends AbstractExtension
 {
     private const string TABLE_CLASS = 'table table-striped';
     private const string REFERENCE_LINK_PATTERN = '/\[([^\]]*)\]\((route:[^)\s]+)\)/';
-    private const string ALLOWED_SCHEMES_PATTERN = '/^(https?|mailto):/i';
+    private const string MAILTO_PATTERN = '/^mailto:/i';
 
     private readonly MarkdownConverter $converter;
 
@@ -126,7 +126,7 @@ class AssistantMarkdownExtension extends AbstractExtension
                 continue;
             }
 
-            if (1 !== preg_match(self::ALLOWED_SCHEMES_PATTERN, $url) || $this->links->isInternal($url)) {
+            if (1 !== preg_match(self::MAILTO_PATTERN, $url) && !$this->links->isExternal($url)) {
                 $this->unwrap($link);
             }
         }

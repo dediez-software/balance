@@ -1,16 +1,16 @@
 <h3>{% trans -%}Su compra de créditos ha sido validada parcialmente{%- endtrans -%}</h3>
 <p>
     {% trans with {
-        '{project}': projectName,
-        '{requested}': requestedTonnes,
-        '{purchased}': purchasedTonnes,
-        '{amount}': amount is same as('-') ? amount : amount | number_format(2, ',', '.'),
-        '{reference}': reference
+        '{project}': projectName | e,
+        '{requested}': (requestedTonnes ~ '') | e,
+        '{purchased}': (purchasedTonnes ~ '') | e,
+        '{amount}': (amount is same as('-') ? amount : amount | number_format(2, ',', '.')) | e,
+        '{reference}': reference | e
     } -%}
         No ha sido posible comprar la cantidad solicitada para el proyecto {project}. Solicitó {requested} toneladas y se han comprado {purchased} toneladas por un importe de {amount} € (identificador {reference}).
     {%- endtrans %}
     {% if projectMitecoId %}
-        {% trans with {'{mitecoId}': projectMitecoId} -%}(Registro Miteco {mitecoId}){%- endtrans %}
+        {% trans with {'{mitecoId}': projectMitecoId | e} -%}(Registro Miteco {mitecoId}){%- endtrans %}
     {% endif %}
 </p>
 {% if vatAmount is defined and vatAmount is not null %}

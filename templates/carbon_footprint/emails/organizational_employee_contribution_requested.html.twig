@@ -1,9 +1,9 @@
 {% extends '@shared/layout/email.html.twig' %}
 
 {% block content %}
-    <h3>{% trans with {'{year}': year ~ '', '{subject}': subjectName} -%}Aporta tus desplazamientos y viajes de {year} para {subject}{%- endtrans %}</h3>
+    <h3>{% trans with {'{year}': (year ~ '') | e, '{subject}': subjectName | e} -%}Aporta tus desplazamientos y viajes de {year} para {subject}{%- endtrans %}</h3>
     <p>
-        {% trans with {'{name}': employeeName ?? '', '{subject}': subjectName, '{year}': year ~ ''} -%}
+        {% trans with {'{name}': (employeeName ?? '') | e, '{subject}': subjectName | e, '{year}': (year ~ '') | e} -%}
             Hola {name}, {subject} está calculando su huella de carbono de {year} y necesita conocer cómo te desplazas al trabajo y qué viajes de negocio has hecho.
         {%- endtrans %}
     </p>

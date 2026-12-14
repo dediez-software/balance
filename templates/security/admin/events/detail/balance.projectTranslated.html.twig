@@ -1,4 +1,4 @@
 {% trans with {
-    '{project}': event.name,
+    '{project}': event.name | e,
     '{user}': element.userId | user_name
 } %}Se ha traducido el proyecto "{project}" por el usuario {user}{% endtrans %}

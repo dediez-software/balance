@@ -1,4 +1,4 @@
 {% trans with {
-    '{source}': event.source.value | trans({}, 'source'),
+    '{source}': event.source.value | trans({}, 'source') | e,
     '{user}': element.userId | user_name
 } %}Se ha retirado la anulación de la recomendación de materialidad de {source} en la huella de la propiedad por el usuario {user}{% endtrans %}

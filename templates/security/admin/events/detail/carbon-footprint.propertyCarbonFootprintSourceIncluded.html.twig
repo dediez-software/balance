@@ -1,6 +1,6 @@
 {% trans with {
     '{user}': element.userId | user_name,
-    '{source}': event.source.value | trans({}, 'source'),
-    '{scope}': event.scope.value | trans({}, 'scope'),
-    '{footprint}': event.propertyCarbonFootprintId ~ ''
+    '{source}': event.source.value | trans({}, 'source') | e,
+    '{scope}': event.scope.value | trans({}, 'scope') | e,
+    '{footprint}': (event.propertyCarbonFootprintId ~ '') | e
 } %}{user} ha vuelto a incluir la fuente {source} del {scope} de la huella {footprint}{% endtrans %}

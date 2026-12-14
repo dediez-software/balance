@@ -8,15 +8,15 @@ use App\Property\Application\Property\List\ListPropertiesRequest;
 use App\Property\Application\Property\List\ListPropertiesService;
 use App\Property\Domain\Model\Property\Property;
 use App\Property\Domain\Model\Property\PropertyId;
+use App\Property\Infrastructure\DataExchange\PropertiesExportationType;
+use App\Property\Infrastructure\Symfony\Form\BulkPropertyType;
 use App\Property\Infrastructure\Symfony\Form\ListPropertiesType;
-use App\Property\Infrastructure\UI\Web\Admin\Property\Bulk\RemoveProperty;
+use App\Property\Infrastructure\UI\Web\Property\Bulk\BulkManagedPropertyRequest;
 use App\Security\Application\Account\DistributorPolicy;
 use App\Security\Application\Action;
 use App\Security\Application\UnauthorizedActionException;
 use App\Security\Infrastructure\Symfony\Security\LoggedAccount;
 use App\Security\Infrastructure\Symfony\Security\LoggedUser;
-use App\Shared\Infrastructure\Symfony\Form\BulkType;
-use App\Shared\Infrastructure\UI\Web\Bulk\BulkRequest;
 use App\Shared\Infrastructure\UI\Web\CRUD\BulkTrait;
 use App\Shared\Infrastructure\UI\Web\CRUD\FilterTrait;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -36,6 +36,7 @@ class ListController extends AbstractController
         LoggedAccount $loggedAccount,
         ListPropertiesService $listProperties,
         DistributorPolicy $distributorPolicy,
+        PropertiesExportationType $propertiesExportation,
         TranslatorInterface $translator,
         Request $request,
     ): Response {
@@ -55,27 +56,35 @@ class ListController extends AbstractController
             throw $this->createAccessDeniedException($e->getMessage());
         }
 
-        $bulkForm = $this->createForm(BulkType::class, new BulkRequest(), [
-            'elements' => $response->properties,
-            'actions' => [
-                new RemoveProperty(),
-            ],
-        ]);
+        $canRegister = $this->isGranted(Action::Register->value, new Property(
+            id: PropertyId::generate(),
+            accountId: $account->id(),
+        ));
 
-        $needsRedirect = $this->bulkActions($request, $bulkForm, $loggedUser());
+        $bulkForm = null;
 
-        if ($needsRedirect) {
-            return $this->redirect($request->getRequestUri());
+        if ($canRegister) {
+            $bulkForm = $this->createForm(BulkPropertyType::class, new BulkManagedPropertyRequest(), [
+                'elements' => $response->properties,
+                'account_id' => $account->id(),
+            ]);
+
+            $needsRedirect = $this->bulkActions($request, $bulkForm, $loggedUser());
+
+            if ($needsRedirect) {
+                return $this->redirect($request->getRequestUri());
+            }
         }
 
         return $this->render('@property/properties/list.html.twig', [
-            'bulkForm' => $bulkForm->createView(),
+            'bulkForm' => $bulkForm?->createView(),
+            'canRegister' => $canRegister,
+            'canExport' => $propertiesExportation->isAuthorized($loggedUser()),
             'properties' => $response->properties,
             'totalResults' => $response->totalResults,
             'form' => $form->createView(),
             'isDistributor' => $distributorPolicy->isActiveDistributor($account->id()),
             'exportParameters' => $this->exportParameters($filter),
-            'canRegister' => $this->isGranted(Action::Register->value, new Property(id: PropertyId::generate(), accountId: $account->id())),
         ]);
     }
 

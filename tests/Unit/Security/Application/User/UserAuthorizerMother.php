@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Security\Application\User;
 
+use App\Security\Application\Synchronization\ReplicaManagementPolicy;
 use App\Security\Application\User\UserAuthorizer;
 use App\Security\Application\User\UserImpersonationPolicy;
 use App\Security\Domain\Model\Account\AccountId;
@@ -11,9 +12,9 @@ use App\Tests\Unit\Shared\Application\CurrentAccount\StubCurrentAccountIdProvide
 
 class UserAuthorizerMother
 {
-    public static function create(): UserAuthorizer
+    public static function create(?ReplicaManagementPolicy $replicaPolicy = null): UserAuthorizer
     {
-        return new UserAuthorizer();
+        return new UserAuthorizer(replicaPolicy: $replicaPolicy);
     }
 
     public static function withCurrentAccount(AccountId $currentAccountId): UserAuthorizer

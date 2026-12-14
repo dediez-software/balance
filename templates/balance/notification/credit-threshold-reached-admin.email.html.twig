@@ -36,7 +36,7 @@
 {% endif %}
 <p>
     {% trans with {
-        '{reference}': purchaseReference,
+        '{reference}': purchaseReference | e,
         '{consumed}': consumedTonnes | number_format(4, ',', '.'),
         '{projectAvailable}': projectAvailableTonnes | number_format(4, ',', '.')
     } -%}

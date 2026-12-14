@@ -31,10 +31,12 @@ class UpdateAccountType extends AbstractType
             ->add('name', TextType::class, [
                 'label' => new TranslatableMessage('Nombre'),
                 'required' => true,
+                'disabled' => $options['synchronized'],
             ])
             ->add('active', BooleanType::class, [
                 'label' => new TranslatableMessage('Activa'),
                 'required' => true,
+                'disabled' => $options['synchronized'],
             ])
             ->add('emissionFactorGroupId', EmissionFactorGroupChoiceType::class, [
                 'label' => new TranslatableMessage('Grupo de coeficientes por defecto'),
@@ -45,11 +47,13 @@ class UpdateAccountType extends AbstractType
                 'label' => new TranslatableMessage('Tipo de cuenta'),
                 'required' => true,
                 'choice_translation_domain' => 'accountType',
+                'disabled' => $options['synchronized'],
             ])
             ->add('consultantAccountId', ConsultantAccountChoiceType::class, [
                 'label' => new TranslatableMessage('Consultora'),
                 'placeholder' => new TranslatableMessage('Sin consultora'),
                 'required' => false,
+                'disabled' => $options['synchronized'],
             ])
             ->add('apiTokensEnabled', BooleanType::class, [
                 'label' => new TranslatableMessage('Permitir tokens de API'),
@@ -108,6 +112,9 @@ class UpdateAccountType extends AbstractType
     {
         $resolver->setDefaults([
             'data_class' => UpdateAccountRequest::class,
+            'synchronized' => false,
         ]);
+
+        $resolver->setAllowedTypes('synchronized', 'bool');
     }
 }

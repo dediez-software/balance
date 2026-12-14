@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Security\Application\Account;
 
 use App\Security\Application\AbstractAuthorizer;
+use App\Security\Application\Synchronization\ReplicaManagementPolicy;
 use App\Security\Domain\Model\Account\Account;
 use App\Security\Domain\Model\Account\AccountId;
 use App\Security\Domain\Model\User\Role;
@@ -14,16 +15,25 @@ use App\Shared\Application\CurrentRoles\CurrentRolesProvider;
 
 final class AccountAuthorizer extends AbstractAuthorizer
 {
+    private readonly ReplicaManagementPolicy $replicaPolicy;
+
     public function __construct(
         ?CurrentAccountIdProvider $currentAccountIdProvider = null,
         ?CurrentRolesProvider $currentRolesProvider = null,
         private readonly ImpersonationPolicy $impersonationPolicy = new ImpersonationPolicy(),
+        ?ReplicaManagementPolicy $replicaPolicy = null,
     ) {
         parent::__construct($currentAccountIdProvider, $currentRolesProvider);
+
+        $this->replicaPolicy = $replicaPolicy ?? new ReplicaManagementPolicy();
     }
 
     protected function canRegister(mixed $subject, User $user): bool
     {
+        if ($this->replicaPolicy->locksAccounts()) {
+            return false;
+        }
+
         return $this->canList($subject, $user);
     }
 
@@ -57,6 +67,10 @@ final class AccountAuthorizer extends AbstractAuthorizer
 
     protected function canRemove(mixed $subject, User $user): bool
     {
+        if ($this->replicaPolicy->locksAccounts()) {
+            return false;
+        }
+
         return $this->canEdit($subject, $user);
     }
 

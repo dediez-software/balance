@@ -211,6 +211,51 @@ abstract class AccountRepositoryTest extends KernelTestCase
         $this->assertCount(2, $result);
     }
 
+    public function testFindIncludingRemovedReturnsRemovedAccounts(): void
+    {
+        $repository = $this->createSUT();
+
+        $account = AccountMother::registeredAccount();
+        $repository->add($account);
+        $account->remove();
+        $repository->add($account);
+
+        $this->assertNull($repository->find($account->id()));
+
+        $recoverAccount = $repository->findIncludingRemoved($account->id());
+
+        $this->assertNotNull($recoverAccount);
+        $this->assertTrue($account->id()->equals($recoverAccount->id()));
+    }
+
+    public function testFindByReferenceReturnsTheLinkedAccount(): void
+    {
+        $repository = $this->createSUT();
+
+        $repository->add(AccountMother::random());
+        $account = AccountMother::linkedTo('Minotour', 'erp-account-1');
+        $repository->add($account);
+
+        $recoverAccount = $repository->findByReference('erp-account-1');
+
+        $this->assertNotNull($recoverAccount);
+        $this->assertTrue($account->id()->equals($recoverAccount->id()));
+        $this->assertNull($repository->findByReference('erp-account-2'));
+    }
+
+    public function testFindByReferenceReturnsRemovedAccounts(): void
+    {
+        $repository = $this->createSUT();
+
+        $account = AccountMother::linkedTo('Minotour', 'erp-account-1');
+        $repository->add($account);
+        $account->remove();
+        $repository->add($account);
+
+        $this->assertNull($repository->find($account->id()));
+        $this->assertNotNull($repository->findByReference('erp-account-1'));
+    }
+
     abstract protected function createSUT(): AccountRepository;
 
     public function testFindByFilterByType(): void

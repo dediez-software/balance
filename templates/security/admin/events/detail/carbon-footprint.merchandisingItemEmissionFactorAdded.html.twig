@@ -1,5 +1,5 @@
 {% trans with {
-    '{year}': event.emissionFactor.year ~ '',
-    '{merchandisingItem}': event.merchandisingItemId,
+    '{year}': (event.emissionFactor.year ~ '') | e,
+    '{merchandisingItem}': event.merchandisingItemId | e,
     '{user}': element.userId | user_name
 } %}Se ha añadido el factor de emisión del año {year} al artículo de merchandising {merchandisingItem} por el usuario {user}{% endtrans %}

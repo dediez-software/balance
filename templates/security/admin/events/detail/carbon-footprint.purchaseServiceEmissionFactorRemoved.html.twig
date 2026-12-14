@@ -1,5 +1,5 @@
 {% trans with {
-    '{year}': event.year ~ '',
-    '{purchaseService}': event.purchaseServiceId,
+    '{year}': (event.year ~ '') | e,
+    '{purchaseService}': event.purchaseServiceId | e,
     '{user}': element.userId | user_name
 } %}Se ha eliminado el factor de emisión del año {year} del bien o servicio comprado {purchaseService} por el usuario {user}{% endtrans %}

@@ -1,5 +1,5 @@
 {% trans with {
-    '{position}': event.position,
-    '{tool}': event.tool,
+    '{position}': event.position | e,
+    '{tool}': event.tool | e,
     '{summary}': event.summary | e
 } %}Paso {position} ({tool}) ejecutado: {summary}{% endtrans %}

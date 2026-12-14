@@ -12,6 +12,7 @@ use App\Property\Domain\Model\Property\PropertyId;
 use App\Property\Domain\Model\Property\PropertyRepository;
 use App\Property\Domain\Model\Property\PropertyScope;
 use App\Security\Domain\Model\Account\AccountId;
+use App\Security\Domain\Model\User\UserId;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 abstract class PropertyRepositoryTest extends KernelTestCase
@@ -256,6 +257,32 @@ abstract class PropertyRepositoryTest extends KernelTestCase
         $this->assertCount(2, $repository->findByFilter($filter));
 
         $this->assertEquals(6, $repository->totalResultsByFilter($filter));
+    }
+
+    public function testFindByFilterWithManager(): void
+    {
+        $repository = $this->createSUT();
+
+        $ana = new UserId('ana');
+        $luis = new UserId('luis');
+
+        $repository->add(PropertyMother::managedBy('Hotel 1', 'account-a', 'hotel-1', $ana));
+        $repository->add(PropertyMother::managedBy('Hotel 2', 'account-a', 'hotel-2', $ana, $luis));
+        $repository->add(PropertyMother::managedBy('Hotel 3', 'account-a', 'hotel-3'));
+
+        $this->assertSame(['Hotel 1', 'Hotel 2'], $this->namesManagedBy($repository, $ana));
+        $this->assertSame(['Hotel 2'], $this->namesManagedBy($repository, $luis));
+        $this->assertSame([], $this->namesManagedBy($repository, new UserId('eva')));
+
+        $this->assertSame(2, $repository->totalResultsByFilter(new PropertyFilter(managerId: $ana)));
+        $this->assertSame(1, $repository->totalResultsByFilter(new PropertyFilter(managerId: $luis)));
+        $this->assertSame(3, $repository->totalResultsByFilter(new PropertyFilter()));
+    }
+
+    /** @return list<string> */
+    private function namesManagedBy(PropertyRepository $repository, UserId $managerId): array
+    {
+        return $this->sortedNames($repository->findByFilter(new PropertyFilter(managerId: $managerId)));
     }
 
     /**

@@ -1,5 +1,5 @@
 {% trans with {
-    '{id}': event.payload.signatureEnvelopeId,
-    '{position}': event.payload.signerPosition,
-    '{signer}': event.payload.signerName
+    '{id}': event.payload.signatureEnvelopeId | e,
+    '{position}': event.payload.signerPosition | e,
+    '{signer}': event.payload.signerName | e
 } %}Código verificado por el firmante {position} ({signer}) de la solicitud {id}{% endtrans %}

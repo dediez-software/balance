@@ -40,6 +40,8 @@ class UpdatePropertyService implements CommandHandler
         $companyId = $request->companyId;
 
         if ($accountChanged) {
+            $this->authorizer->denyUnlessCanDoThat($property, Action::Remove, $user);
+
             $companyId = null;
         } elseif (null !== $companyId) {
             if (null === $request->accountId) {

@@ -25,8 +25,10 @@
         },  {
             'label': 'Empresa' | trans
         }, {
+            'label': 'Gestores' | trans
+        }, {
             'label': 'Régimen de explotación' | trans
-        },  {
+        }, {
             'label': 'Fecha de registro' | trans,
             'sortable': true,
             'sortableBy': 'registeredAt'
@@ -43,6 +45,11 @@
         <td>{{ element.info.destinationId | destination_name }}</td>
         <td>{{ element.info.countryId | country_name }}</td>
         <td>{{ element.companyId | company_name }}</td>
+        <td>
+            {%- for managerId in element.managerIds -%}
+                {{ managerId | user_name | trans | raw }}{{ loop.last ? '' : ', ' }}
+            {%- endfor -%}
+        </td>
         <td>{{ element.operatingRegime.value | trans({}, 'operatingRegime') }}</td>
         <td>{{ element.registeredAt | date('d/m/Y') }}</td>
         <td>
@@ -53,7 +60,7 @@
                         <twig:List:Action:Responses path="{{ path('carbon_footprint_property_trip_calculations_responses', {'propertyId': element.id}) }}" />
                     {% endif %}
 
-                    {% if account_feature_enabled('organizational_carbon_footprint') %}
+                    {% if account_feature_enabled('organizational_carbon_footprint') and element | is_authorized('remove') %}
                         <twig:List:Action:CarbonFootprint path="{{ path('property_carbon_footprints_register', {propertyId: element.id}) }}" />
                     {% endif %}
                 {% endif %}
@@ -71,7 +78,9 @@
 {% endblock %}
 
 {% block list_actions %}
-    <twig:Link:Export path="{{ path('export', {code: 'properties'} | merge(exportParameters)) }}" />
+    {% if canExport %}
+        <twig:Link:Export path="{{ path('export', {code: 'properties'} | merge(exportParameters)) }}" />
+    {% endif %}
     {% if canRegister %}
         <twig:Link:Register path="{{ path('properties_register') }}" />
     {% endif %}

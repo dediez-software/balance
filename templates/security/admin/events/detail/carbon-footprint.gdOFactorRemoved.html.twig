@@ -1,4 +1,4 @@
 {% trans with {
-    '{id}': event.gdOFactorId,
+    '{id}': event.gdOFactorId | e,
     '{user}': element.userId | user_name
 } %}Se ha eliminado el factor GdO {id} por el usuario {user}{% endtrans %}

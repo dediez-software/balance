@@ -47,7 +47,7 @@
         {% if assessment.isCompleted %}
             <p class="mb-3">{% trans with {'{date}': assessment.completedAt | date('d/m/Y H:i'), '{user}': assessment.completedBy | user_name} %}Completada el {date} por {user}{% endtrans %}</p>
         {% else %}
-            <p class="mb-3">{{ 'Progreso' | trans }}: {% trans with {'{answered}': '<span data-materiality-questionnaire-target="answered">' ~ assessment.answeredCount ~ '</span>', '{total}': '<span data-materiality-questionnaire-target="total">' ~ assessment.totalAnswers ~ '</span>'} %}{answered} de {total} respuestas{% endtrans %}</p>
+            <p class="mb-3">{{ 'Progreso' | trans }}: {{ '{answered} de {total} respuestas' | trans({'{answered}': '<span data-materiality-questionnaire-target="answered">' ~ assessment.answeredCount ~ '</span>', '{total}': '<span data-materiality-questionnaire-target="total">' ~ assessment.totalAnswers ~ '</span>'}) | raw }}</p>
         {% endif %}
 
         {% if step.stageExcluded and step.summaryRows is not empty %}

@@ -1,6 +1,6 @@
 {% trans with {
-    '{status}': event.status.value | trans({}, 'systemBackupStatus'),
-    '{copied}': event.filesCopied,
-    '{failed}': event.filesFailed,
+    '{status}': event.status.value | trans({}, 'systemBackupStatus') | e,
+    '{copied}': event.filesCopied | e,
+    '{failed}': event.filesFailed | e,
     '{errors}': event.failures | length
 } %}Copia de seguridad del sistema terminada con el estado «{status}»: {copied} ficheros copiados, {failed} no copiados y {errors} errores registrados{% endtrans %}

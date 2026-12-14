@@ -14,6 +14,7 @@ use App\Security\Domain\Model\Account\AccountFeature;
 use App\Security\Domain\Model\Account\AccountId;
 use App\Security\Domain\Model\User\Role;
 use App\Security\Domain\Model\User\User;
+use App\Security\Domain\Model\User\UserId;
 use App\Shared\Application\CurrentAccount\CurrentAccountIdProvider;
 use App\Shared\Application\CurrentImpersonation\CurrentImpersonationProvider;
 use App\Shared\Application\CurrentRoles\CurrentRolesProvider;
@@ -43,13 +44,7 @@ final class PropertyAuthorizer extends AbstractAuthorizer
 
     protected function canRegister(mixed $subject, User $user): bool
     {
-        $currentAccountId = $this->currentAccountId($user);
-
-        if ($this->userHasRole($user, Role::Owner)
-        && null != $currentAccountId
-        && null != $subject->accountId()
-        && $currentAccountId->equals($subject->accountId())
-        && $this->hasPropertyFeature($user)) {
+        if ($this->userHasRole($user, Role::Owner) && $this->belongsToCurrentAccount($subject, $user) && $this->hasPropertyFeature($user)) {
             return true;
         }
 
@@ -58,17 +53,21 @@ final class PropertyAuthorizer extends AbstractAuthorizer
 
     protected function canView(mixed $subject, User $user): bool
     {
-        return $this->canRegister($subject, $user) || $this->isDistributedToCurrentAccount($subject, $user);
+        return $this->canRegister($subject, $user)
+            || $this->isManager($subject, $user)
+            || $this->isDistributedToCurrentAccount($subject, $user);
     }
 
     protected function canList(mixed $subject, User $user): bool
     {
-        return $this->canRegister($subject, $user) || $this->isActiveDistributorAccount($subject, $user);
+        return $this->canRegister($subject, $user)
+            || ($this->belongsToCurrentAccount($subject, $user) && $this->hasPropertyFeature($user))
+            || $this->isActiveDistributorAccount($subject, $user);
     }
 
     protected function canEdit(mixed $subject, User $user): bool
     {
-        return $this->canRegister($subject, $user);
+        return $this->canRegister($subject, $user) || $this->isManager($subject, $user);
     }
 
     protected function canRemove(mixed $subject, User $user): bool
@@ -79,6 +78,20 @@ final class PropertyAuthorizer extends AbstractAuthorizer
     protected function canExport(mixed $subject, User $user): bool
     {
         return $this->canRegister($subject, $user);
+    }
+
+    protected function canAssignManagers(mixed $subject, User $user): bool
+    {
+        return $this->userHasRole($user, Role::Owner) && $this->belongsToCurrentAccount($subject, $user) && $this->hasPropertyFeature($user);
+    }
+
+    public function restrictedManagerId(User $user): ?UserId
+    {
+        if ($this->userHasRole($user, Role::Owner) || $this->canAdmin(null, $user)) {
+            return null;
+        }
+
+        return $user->id();
     }
 
     public function supports(mixed $subject): bool
@@ -113,5 +126,22 @@ final class PropertyAuthorizer extends AbstractAuthorizer
         return $this->currentAccountHasFeature($user, AccountFeature::Events)
             || $this->currentAccountHasFeature($user, AccountFeature::OrganizationalCarbonFootprint)
             || $this->currentAccountHasFeature($user, AccountFeature::PropertyTripCalculators);
+    }
+
+    private function isManager(Property $property, User $user): bool
+    {
+        return $this->belongsToCurrentAccount($property, $user)
+            && $property->isManagedBy($user->id())
+            && $this->hasPropertyFeature($user);
+    }
+
+    private function belongsToCurrentAccount(Property $property, User $user): bool
+    {
+        $accountId = $property->accountId();
+        $currentAccountId = $this->currentAccountId($user);
+
+        return $accountId instanceof AccountId
+            && $currentAccountId instanceof AccountId
+            && $currentAccountId->equals($accountId);
     }
 }

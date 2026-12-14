@@ -1,5 +1,5 @@
 {% trans with {
-    '{year}': event.year ~ '',
-    '{carbonFootprintId}': event.carbonFootprintId,
+    '{year}': (event.year ~ '') | e,
+    '{carbonFootprintId}': event.carbonFootprintId | e,
     '{user}': element.userId | user_name
 } %}Se ha iniciado la evaluación de materialidad {year} de la huella {carbonFootprintId} por el usuario {user}{% endtrans %}

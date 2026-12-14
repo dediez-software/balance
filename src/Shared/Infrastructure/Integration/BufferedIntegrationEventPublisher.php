@@ -48,7 +48,7 @@ class BufferedIntegrationEventPublisher implements IntegrationEventPublisher, Re
             return;
         }
 
-        $this->buffer[] = new IntegrationOutboxMessage(
+        $message = new IntegrationOutboxMessage(
             sequence: null,
             messageId: $messageId,
             type: $event::type(),
@@ -61,6 +61,12 @@ class BufferedIntegrationEventPublisher implements IntegrationEventPublisher, Re
             occurredOn: new \DateTimeImmutable('NOW'),
             payload: json_encode($event->payload(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
         );
+
+        if ($this->repeatsLastOfItsAggregate($message)) {
+            return;
+        }
+
+        $this->buffer[] = $message;
     }
 
     public function flush(): void
@@ -93,5 +99,25 @@ class BufferedIntegrationEventPublisher implements IntegrationEventPublisher, Re
     public function reset(): void
     {
         $this->discard();
+    }
+
+    private function repeatsLastOfItsAggregate(IntegrationOutboxMessage $message): bool
+    {
+        if (null === $message->aggregateId()) {
+            return false;
+        }
+
+        foreach (array_reverse($this->buffer) as $buffered) {
+            if ($buffered->aggregateId() !== $message->aggregateId()) {
+                continue;
+            }
+
+            return $buffered->type() === $message->type()
+                && $buffered->version() === $message->version()
+                && $buffered->accountRef() === $message->accountRef()
+                && $buffered->payload() === $message->payload();
+        }
+
+        return false;
     }
 }

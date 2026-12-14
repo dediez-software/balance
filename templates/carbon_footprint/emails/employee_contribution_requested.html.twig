@@ -3,7 +3,7 @@
 {% block content %}
     <h3>{% trans -%}Aporta tus datos de movilidad y pernoctaciones para el evento{%- endtrans %}</h3>
     <p>
-        {% trans with {'{name}': employeeName ?? ''} -%}
+        {% trans with {'{name}': (employeeName ?? '') | e} -%}
             Hola {name}, se te ha solicitado aportar tus datos de movilidad y pernoctaciones para este evento.
         {%- endtrans %}
     </p>

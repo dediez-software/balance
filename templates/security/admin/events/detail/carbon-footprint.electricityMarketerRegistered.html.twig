@@ -1,4 +1,4 @@
 {% trans with {
-    '{name}': event.name,
+    '{name}': event.name | e,
     '{user}': element.userId | user_name
 } %}Se ha registrado la comercializadora eléctrica "{name}" por el usuario {user}{% endtrans %}

@@ -1,5 +1,5 @@
 {% trans with {
-    '{year}': event.emissionFactor.year ~ '',
-    '{combustible}': event.combustibleId,
+    '{year}': (event.emissionFactor.year ~ '') | e,
+    '{combustible}': event.combustibleId | e,
     '{user}': element.userId | user_name
 } %}Se ha añadido el factor de emisión del año {year} al combustible {combustible} por el usuario {user}{% endtrans %}

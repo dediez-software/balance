@@ -37,6 +37,7 @@ class User implements \Stringable
         protected ?string $totpSecret = null,
         protected ?string $pendingTotpSecret = null,
         protected ?TwoFactorChallenge $twoFactorChallenge = null,
+        protected ?string $userRef = null,
     ) {
         $this->events = $events;
     }
@@ -69,6 +70,11 @@ class User implements \Stringable
     public function accountId(): ?AccountId
     {
         return $this->accountId;
+    }
+
+    public function userRef(): ?string
+    {
+        return $this->userRef;
     }
 
     public function recoverToken(): ?RecoverToken
@@ -381,6 +387,41 @@ class User implements \Stringable
         );
     }
 
+    public function linkReference(string $userRef): void
+    {
+        if ('' === trim($userRef)) {
+            throw new \InvalidArgumentException('The user reference cannot be empty');
+        }
+
+        if ($userRef === $this->userRef) {
+            return;
+        }
+
+        if (null !== $this->userRef) {
+            throw new UserAlreadyLinkedException($this->id(), $this->userRef, $userRef);
+        }
+
+        $this->recordApplyAndPublish(
+            new UserReferenceLinked(
+                userId: $this->id(),
+                userRef: $userRef,
+            ),
+        );
+    }
+
+    public function restore(): void
+    {
+        if (!$this->removed) {
+            return;
+        }
+
+        $this->recordApplyAndPublish(
+            new UserRestored(
+                $this->id(),
+            ),
+        );
+    }
+
     public function applyUserRegistered(UserRegistered $event): void
     {
         $this->username = $event->username();
@@ -483,5 +524,16 @@ class User implements \Stringable
     {
         $this->removed = true;
         $this->removedAt = new \DateTimeImmutable('NOW');
+    }
+
+    public function applyUserReferenceLinked(UserReferenceLinked $event): void
+    {
+        $this->userRef = $event->userRef();
+    }
+
+    public function applyUserRestored(UserRestored $event): void
+    {
+        $this->removed = false;
+        $this->removedAt = null;
     }
 }

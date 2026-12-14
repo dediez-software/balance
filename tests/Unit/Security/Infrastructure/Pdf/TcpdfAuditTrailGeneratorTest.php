@@ -68,6 +68,32 @@ class TcpdfAuditTrailGeneratorTest extends TestCase
         }
     }
 
+    public function testIncludesTheAcceptedTextAndItsLocale(): void
+    {
+        $envelope = SignatureEnvelopeMother::registered(1);
+        SignatureEnvelopeMother::signAll($envelope);
+        $path = $this->dir . '/audit-trail.pdf';
+
+        $this->createSUT()->generate($envelope, $path);
+
+        $text = $this->pdfText($path);
+
+        $this->assertStringContainsString('Texto aceptado: ' . mb_convert_encoding(SignatureEnvelopeMother::acceptanceText()->text(), 'ISO-8859-1', 'UTF-8'), $text);
+        $this->assertStringContainsString('Idioma del texto aceptado: es', $text);
+    }
+
+    public function testASignaturePreviousToTheAcceptedTextShowsItAsMissing(): void
+    {
+        $path = $this->dir . '/audit-trail.pdf';
+
+        $this->createSUT()->generate(SignatureEnvelopeMother::withFirstSignedWithoutAcceptanceText(), $path);
+
+        $text = $this->pdfText($path);
+
+        $this->assertStringContainsString('Texto aceptado: ---', $text);
+        $this->assertStringContainsString('Idioma del texto aceptado: ---', $text);
+    }
+
     public function testIncludesTheEmailAndThePhoneOfEverySigner(): void
     {
         $envelope = SignatureEnvelopeMother::registered(2);
@@ -91,7 +117,7 @@ class TcpdfAuditTrailGeneratorTest extends TestCase
         $contents = (string) file_get_contents($path);
         $text = '';
 
-        preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $contents, $matches);
+        preg_match_all('/stream\r?\n(.*?)\nendstream/s', $contents, $matches);
 
         foreach ($matches[1] as $stream) {
             $inflated = @gzuncompress($stream);

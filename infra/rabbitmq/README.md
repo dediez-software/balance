@@ -23,6 +23,8 @@ El código vive en `src/Shared/{Domain,Application,Infrastructure}/…/Integrati
 | `INTEGRATION_MAX_HOPS` | `5` | Saltos máximos de una cadena de eventos (protección contra bucles) |
 | `INTEGRATION_RETENTION_DAYS` | `30` | Días que se conservan los mensajes enviados del outbox y los del inbox |
 | `INTEGRATION_OUTBOX_MAX_WAIT_MINUTES` | `10` | Minutos que puede esperar un mensaje pendiente antes de que el health check marque `integration_outbox` como `error` |
+| `ACCOUNT_SYNCHRONIZATION_MODE` | `disabled` | Papel de la plataforma en la sincronización de cuentas y usuarios: `disabled`, `source` (el ERP) o `replica` (aplica los eventos del ERP y bloquea la gestión local) |
+| `ACCOUNT_SYNCHRONIZATION_SOURCE` | `bioscore-erp` | `source` del único emisor cuyos eventos de sincronización acepta una réplica |
 
 ## Entorno local
 
@@ -167,6 +169,7 @@ Cabeceras AMQP: `x-integration-type`, `x-integration-version`, `x-integration-so
 
 - **Versionado:** dentro de una versión solo se admiten cambios aditivos. Un cambio incompatible es una versión nueva que se publica en paralelo durante la transición. Un tipo o versión sin handler se marca `skipped_unknown_type` y se confirma.
 - **Orden:** el consumidor guarda la última `sequence` procesada por `(source, aggregateId)` y descarta como `skipped_stale` lo que llegue con secuencia menor o igual. Por eso un evento con `aggregateId` debe llevar el **estado completo** relevante del aggregate: el último gana. Los eventos con `aggregateId = null` no se ordenan. La secuencia es el autoincremental del outbox; dos transacciones concurrentes sobre el mismo aggregate podrían confirmarse en orden inverso al de su secuencia (poco probable, pero posible).
+- **Repeticiones en el emisor:** dentro de una misma petición, comando o mensaje, el publisher no escribe un evento con `aggregateId` si es idéntico (`type`, `version`, `accountRef` y `payload`) al último ya pendiente de ese aggregate. Los eventos sin `aggregateId` se escriben siempre.
 - **Idempotencia:** un `id` ya registrado en el inbox se confirma sin ejecutar nada. Un mensaje puede llegar más de una vez (por ejemplo, si el relay muere tras publicar y antes de marcarlo).
 - **Bucles:** un consumidor no publica eventos con `hops` por encima de `INTEGRATION_MAX_HOPS` y descarta como `skipped_hops` lo que llegue por encima. Los mensajes cuyo `source` es la propia plataforma se ignoran.
 - **Sin comandos diferidos que publiquen:** `correlationId`, `causationId` y `hops` solo se heredan cuando el evento de integración se publica de forma síncrona dentro del handler entrante. Un handler entrante no puede delegar en un comando diferido (`DeferredCommand`) ningún trabajo que publique eventos de integración: el worker que lo ejecuta publica sin contexto (`hops = 0`, `correlationId` nuevo, `causationId` nulo), así que un ciclo entre plataformas que pase por él no se corta nunca y la cadena pierde la trazabilidad.
@@ -195,3 +198,180 @@ Varios handlers pueden soportar el mismo tipo; se ejecutan todos en la misma tra
 | Tipo | Versión | Emisor | `aggregateId` | Payload | Uso |
 |------|---------|--------|---------------|---------|-----|
 | `platform.pinged` | 1 | Todas (`integration:ping`) | — | `message: string` | Prueba de extremo a extremo; el receptor solo escribe un log |
+| `erp.account.synchronized` | 1 | `bioscore-erp` | `AccountId` del ERP (= `accountRef`) | `accountRef: string`, `name: ?string`, `active: bool`, `removed: bool`, `type: ?string`, `consultantAccountRef: ?string`, `platforms: list<{platform: string, granted: bool, accountId: ?string}>` | Estado completo de una cuenta del ERP con acceso a alguna plataforma; cada plataforma aplica solo su entrada |
+| `platform.account.reported` | 1 | Cada plataforma | Id local de la cuenta en la plataforma | `accountId: string`, `accountRef: ?string`, `name: string`, `active: bool`, `type: string`, `consultantAccountId: ?string` | La plataforma confirma su cuenta tras aplicar un `erp.account.synchronized` o en respuesta a un snapshot; el ERP la vincula o la empareja |
+| `erp.account-snapshot.requested` | 1 | `bioscore-erp` (`platforms:accounts:request-snapshot`) | — | `platforms: list<string>` (vacía = todas) | Pide a las plataformas incluidas un `platform.account.reported` por cada cuenta no eliminada |
+| `erp.user.synchronized` | 1 | `bioscore-erp` | `UserId` del ERP (= `userRef`) | `userRef: string`, `accountRef: string`, `username: ?string`, `removed: bool`, `platforms: list<{platform: string, granted: bool, roles: list<string>, accountId: ?string, userId: ?string}>` | Estado completo de un usuario del ERP con algún usuario en plataforma; cada plataforma aplica solo su entrada |
+| `platform.user.reported` | 1 | Cada plataforma | Id local del usuario en la plataforma | `userId: string`, `userRef: ?string`, `accountId: string`, `username: string`, `roles: list<string>`, `active: bool` | La plataforma confirma su usuario tras aplicar un `erp.user.synchronized` o en respuesta a un snapshot; el ERP lo vincula o lo empareja |
+| `erp.user-snapshot.requested` | 1 | `bioscore-erp` (`platforms:users:request-snapshot`) | — | `platforms: list<string>` (vacía = todas) | Pide a las plataformas incluidas un `platform.user.reported` por cada usuario con cuenta no eliminado |
+
+#### Cuentas gestionadas desde el ERP
+
+El ERP es la única fuente de las cuentas. Su `AccountId` es la referencia global de cuenta (`accountRef` del sobre). Las plataformas son: `data-platform`, `waste`, `dont-waste-food`, `balance`, `reporting`, `compliance` y `certification` (su `INTEGRATION_PLATFORM`).
+
+**`erp.account.synchronized` v1.** `aggregateId` = `accountRef` = `AccountId`.
+
+```json
+{
+  "accountRef": "8de87304-f72e-4a62-bca9-313b27d068f3",
+  "name": "Hoteles Ejemplo",
+  "active": true,
+  "removed": false,
+  "type": "Standard",
+  "consultantAccountRef": null,
+  "platforms": [
+    {"platform": "data-platform", "granted": true, "accountId": "1532"},
+    {"platform": "waste", "granted": false, "accountId": "3f1a1b1e-1c9d-4f7a-9c1e-2b3c4d5e6f70"}
+  ]
+}
+```
+
+- `active` es `true` solo si la cuenta está activa y no eliminada en el ERP. `type` es `Standard` o `Consultant`. Una cuenta `Internal` del ERP se publica como `Standard`.
+- Cuando `removed` es `true`, `active` es `false` y `name`, `type` y `consultantAccountRef` son `null`. En cualquier otro caso `name` y `type` nunca son nulos.
+- `platforms` lleva solo las plataformas con acceso registrado en el ERP; `accountId` es el id local ya vinculado o `null`.
+
+Reglas para el receptor:
+
+1. Buscar su entrada (`platform` = su `INTEGRATION_PLATFORM`). Si no hay, ignorar el evento.
+2. Si `granted && active`, asegurar la cuenta vinculada, buscándola por este orden:
+   1. id local `accountId`;
+   2. cuenta vinculada a `accountRef`;
+   3. cuenta **no vinculada** con exactamente el mismo `name`.
+
+   Si no encuentra ninguna, crearla. Después guardar `accountRef` (también si la encontró por el id local `accountId`), aplicar `name`, `type` y `consultantAccountRef` (resuelta por vínculo local o, si no está vinculada, `null`) y activarla.
+3. Si no (`granted` falso, `active` falso o `removed`): si hay cuenta vinculada (por el id local `accountId` o por `accountRef`), guardar `accountRef` (también si la encontró por el id local `accountId`), desactivarla (nunca borrarla) y aplicar `name` si no es `null`. Si no hay cuenta vinculada, no hacer nada.
+4. Si hay cuenta vinculada tras aplicar, responder con `platform.account.reported`, que debe llevar el `accountRef` guardado.
+
+**`platform.account.reported` v1.** `aggregateId` = id local de la cuenta; `accountRef` del sobre = `accountRef` guardado o `null`.
+
+```json
+{
+  "accountId": "3f1a1b1e-1c9d-4f7a-9c1e-2b3c4d5e6f70",
+  "accountRef": "8de87304-f72e-4a62-bca9-313b27d068f3",
+  "name": "Hoteles Ejemplo",
+  "active": true,
+  "type": "Standard",
+  "consultantAccountId": null
+}
+```
+
+- `consultantAccountId` es el id **local** de la consultora en esa plataforma.
+- Se emite tras aplicar un `erp.account.synchronized` (regla 4) y, por cada cuenta no eliminada, en respuesta a un snapshot que incluya a la plataforma.
+
+**`erp.account-snapshot.requested` v1.** `aggregateId` nulo; payload `{"platforms": ["waste", "balance"]}`.
+
+- Una lista vacía significa todas las plataformas.
+- El receptor incluido responde con un `platform.account.reported` por cada cuenta no eliminada, **primero las consultoras**, para que el ERP pueda resolver la consultora al emparejar.
+
+Emparejado en el ERP de un `platform.account.reported`:
+
+- Con `accountRef`: se vincula a esa cuenta; se ignora si la cuenta no existe o está eliminada; es un conflicto si el id local ya está vinculado a otra cuenta.
+- Sin `accountRef`: se usa el vínculo existente por id local; si no lo hay, la primera cuenta no eliminada con exactamente el mismo nombre que no tenga ya otra cuenta vinculada en esa plataforma; si no, se crea la cuenta en el ERP.
+- Tras vincular por primera vez, el ERP publica `erp.account.synchronized`, con el que la plataforma completa su vínculo y adopta el nombre del ERP.
+- El ERP también vuelve a publicar `erp.account.synchronized` cada vez que un informe llega sin el `accountRef` de su cuenta, aunque el acceso ya estuviera vinculado. Por eso la plataforma debe guardar `accountRef` siempre que aplique un `erp.account.synchronized` sobre una cuenta vinculada, incluso al desactivarla: si no, cada informe provoca una nueva publicación hasta superar `INTEGRATION_MAX_HOPS`.
+
+#### Usuarios gestionados desde el ERP
+
+El ERP decide en qué plataformas está cada usuario y con qué roles. Solo se sincronizan usuarios con cuenta, y solo en plataformas a las que su cuenta tiene acceso. El acceso a las plataformas es por SSO de Bioscore, que solo deja entrar a un usuario que ya existe en la plataforma con ese email: la sincronización es condición para trabajar en ella. La contraseña no viaja nunca; solo viajan el email (`username`), la cuenta, los roles en esa plataforma y el estado.
+
+Un usuario debe estar activo en una plataforma cuando su usuario en la plataforma tiene acceso concedido, la cuenta tiene acceso concedido a esa plataforma y el usuario no está eliminado en el ERP. Quitar el acceso a la cuenta da de baja a sus usuarios en esa plataforma sin perder su selección ni sus roles; al volver a darlo, vuelven con los mismos roles.
+
+Catálogo de roles por plataforma (los únicos que el ERP gestiona; `ROLE_USER` está implícito y no viaja):
+
+| Plataforma | Roles |
+|---|---|
+| `data-platform` | `ROLE_OWNER`, `ROLE_ADMIN`, `ROLE_CONSULTANT`, `ROLE_REVIEWER`, `ROLE_RESELLER`, `ROLE_CIRCULARITY_MANAGER`, `ROLE_CONSUMPTION_MANAGER`, `ROLE_DESTINATION_MANAGER`, `ROLE_ADMINISTRATOR` |
+| `waste`, `dont-waste-food`, `reporting`, `compliance` | `ROLE_OWNER`, `ROLE_ADMIN` |
+| `balance` | `ROLE_OWNER`, `ROLE_ADMIN` (`ROLE_PROVIDER` queda fuera del catálogo) |
+| `certification` | `ROLE_OWNER`, `ROLE_AUDITOR`, `ROLE_PLANNER`, `ROLE_TECHNICAL_REVIEWER`, `ROLE_DECISION_MAKER`, `ROLE_SALES`, `ROLE_ADMIN` |
+
+- `ROLE_SUPER_ADMIN` no está en ningún catálogo. En `data-platform`, `ROLE_ADMIN` significa «Empleado» y `ROLE_ADMINISTRATOR` es el administrador; en el resto, `ROLE_ADMIN` es el administrador.
+- Los catálogos están en código (`Platform::roles()` del ERP). Si una plataforma añade o renombra un rol y no se actualiza allí, ese rol no se puede gestionar desde el ERP, y el receptor tampoco lo toca.
+
+**`erp.user.synchronized` v1.** `aggregateId` = `userRef` = `UserId`; `accountRef` del sobre = `AccountId` del usuario.
+
+```json
+{
+  "userRef": "5b0f6a52-7f0e-4d8e-9a43-6c2a3d1f9e10",
+  "accountRef": "8de87304-f72e-4a62-bca9-313b27d068f3",
+  "username": "ana@hotelesejemplo.com",
+  "removed": false,
+  "platforms": [
+    {"platform": "data-platform", "granted": true, "roles": ["ROLE_OWNER", "ROLE_CONSUMPTION_MANAGER"], "accountId": "1532", "userId": "48211"},
+    {"platform": "certification", "granted": false, "roles": ["ROLE_AUDITOR"], "accountId": "9c4e2f10-0a1b-4c2d-8e3f-5a6b7c8d9e0f", "userId": null}
+  ]
+}
+```
+
+- `platforms` lleva una entrada por cada usuario en plataforma registrado en el ERP, en el orden del catálogo de plataformas. `granted` es si el usuario debe estar activo en ella; `roles` son los roles guardados, en el orden del catálogo (una lista vacía equivale a solo `ROLE_USER`); `accountId` es el id local de la cuenta en esa plataforma o `null`; `userId` es el id local ya vinculado o `null`.
+- Cuando `removed` es `true` (el usuario se eliminó en el ERP), `username` es `null` y todas las entradas llevan `granted: false`.
+
+Reglas para el receptor:
+
+1. Buscar su entrada; si no la hay, ignorar el evento.
+2. Resolver la cuenta local por el `accountId` de la entrada y, si no, por la cuenta vinculada a `accountRef`. Si no hay ninguna, ignorar el evento (el ERP vuelve a publicar los usuarios cuando la cuenta queda vinculada, así que no importa el orden de llegada).
+3. Si `granted` y no `removed`, asegurar el usuario, buscándolo por este orden: id local `userId`; usuario vinculado a `userRef`; usuario con exactamente ese `username` y sin `userRef`.
+   - Si es de **otra** cuenta, no tocarlo, registrar un aviso y no responder.
+   - Si no existe, crearlo en esa cuenta sin contraseña utilizable.
+   - Después guardar `userRef` y, si estaba eliminado, restaurarlo.
+   - Por último, igualar sus roles **del catálogo de la plataforma** a `roles`: dar los que falten y quitar los del catálogo que sobren. Los roles locales fuera del catálogo (`ROLE_SUPER_ADMIN`, `ROLE_PROVIDER`…) no se tocan.
+4. Si no (`granted` falso o `removed`): si hay usuario vinculado (por `userId` o `userRef`), guardar `userRef` y eliminarlo lógicamente (nunca borrarlo). Si no, no hacer nada.
+5. Si hay usuario vinculado tras aplicar, responder con `platform.user.reported`, que lleva el `userRef` guardado.
+6. Bioscore (`data-platform`) asigna los roles por perfil (`UserProfile`), no sueltos. Debe mantener una **tabla de mapping** entre la lista de roles del contrato y sus perfiles/roles locales, y usarla en los dos sentidos: al recibir `erp.user.synchronized` traduce `roles` a su perfil, y al emitir `platform.user.reported` traduce su perfil a `roles` del catálogo de `data-platform`. Una combinación sin correspondencia en la tabla se registra como aviso y no se aplica.
+
+**`platform.user.reported` v1.** `aggregateId` = id local del usuario; `accountRef` del sobre = `accountRef` de su cuenta o `null`.
+
+```json
+{
+  "userId": "48211",
+  "userRef": "5b0f6a52-7f0e-4d8e-9a43-6c2a3d1f9e10",
+  "accountId": "1532",
+  "username": "ana@hotelesejemplo.com",
+  "roles": ["ROLE_OWNER", "ROLE_CONSUMPTION_MANAGER"],
+  "active": true
+}
+```
+
+- `accountId` es el id local de la cuenta del usuario; `roles`, sus roles locales que están en el catálogo de la plataforma; `active`, que el usuario no está eliminado.
+- Se emite tras aplicar un `erp.user.synchronized` (regla 5) y, por cada usuario con cuenta no eliminado, en respuesta a un snapshot que incluya a la plataforma.
+
+**`erp.user-snapshot.requested` v1.** `aggregateId` nulo; payload `{"platforms": ["waste"]}`. Una lista vacía significa todas. Se lanza después del snapshot de cuentas: un informe de usuario cuya cuenta no está vinculada en el ERP se ignora.
+
+Emparejado en el ERP de un `platform.user.reported`:
+
+- La cuenta se resuelve por el `accountId` local ya vinculado; si no está vinculada o su cuenta está eliminada, el informe se ignora.
+- Con `userRef`: se vincula a ese usuario; se ignora si no existe o está eliminado; es un conflicto si es de otra cuenta o si el id local ya está vinculado a otro usuario.
+- Sin `userRef`: se usa el vínculo existente por id local; si no lo hay, el usuario con exactamente ese `username` si es de la misma cuenta (si es de otra cuenta, conflicto: no se toca nada y queda un aviso en el log); si no existe, se crea el usuario en el ERP con una contraseña aleatoria, en la cuenta vinculada y solo con `ROLE_USER`.
+- En la **primera vinculación** de un usuario en plataforma creado por un informe, el ERP adopta los roles del catálogo que informa la plataforma y le da acceso si está activo. A partir de ahí manda el ERP: los roles informados se ignoran y el siguiente `erp.user.synchronized` impone los del ERP.
+
+Republicación de `erp.user.synchronized`:
+
+- Al dar o quitar acceso a un usuario, cambiar sus roles, vincularlo o eliminarlo en el ERP.
+- Al dar o quitar a una cuenta el acceso a una plataforma, o al vincularse su cuenta en ella: un evento por cada usuario de la cuenta con usuario en esa plataforma.
+- Cada vez que un informe llega sin el `userRef` de su usuario, aunque ya estuviera vinculado. Por eso la plataforma debe guardar `userRef` siempre que aplique un `erp.user.synchronized` sobre un usuario vinculado, también al darlo de baja.
+- Las cadenas resultantes (cuenta vinculada → usuarios → confirmación, o snapshot → vínculo → confirmación) no superan tres saltos, por debajo de `INTEGRATION_MAX_HOPS`.
+
+#### Modo de sincronización de cuentas y usuarios
+
+Las reglas anteriores las aplica cada plataforma según `ACCOUNT_SYNCHRONIZATION_MODE`:
+
+| Valor | Quién | Handlers de `erp.*` | Gestión local de cuentas y usuarios con cuenta |
+|-------|-------|---------------------|------------------------------------------------|
+| `disabled` (por defecto) | biohydra y plataformas sin ERP | Inactivos: los eventos del ERP se marcan `skipped_unknown_type` | Libre |
+| `source` | `bioscore-erp` | Inactivos (el BC `Platforms` del ERP emite y empareja) | Libre |
+| `replica` | Waste, Don't Waste Food, Balance, Reporting, Compliance, Certification | Activos (`Security/Infrastructure/Integration/`) | Bloqueada, salvo mientras se procesa un evento entrante |
+
+- Los handlers (`AccountSynchronizedHandler`, `AccountSnapshotRequestedHandler`, `UserSynchronizedHandler`, `UserSnapshotRequestedHandler`) solo atienden eventos cuyo `source` es `ACCOUNT_SYNCHRONIZATION_SOURCE` (por defecto `bioscore-erp`); los de otro emisor se ignoran con un `warning`. Responden con `platform.account.reported` y `platform.user.reported` solo tras aplicar un evento del ERP, nunca ante cambios locales.
+- `INTEGRATION_PLATFORM` debe ser el valor que usa el ERP para esa plataforma (`waste`, `dont-waste-food`, `balance`, `reporting`, `compliance`, `certification`); con otro valor la plataforma nunca encuentra su entrada y no hace nada (solo un `debug`).
+- `INTEGRATION_USERNAME` debe ser un administrador **sin cuenta**: la sincronización nunca toca al usuario de integración (conflicto) y en réplica los roles del catálogo de los usuarios con cuenta no se pueden cambiar a mano.
+- **Bloqueo en réplica** (`ReplicaManagementPolicy`, aplicado en los authorizers y servicios de `Security`, así que vale igual en la web, la API, la consola, el asistente y las acciones masivas): no se pueden registrar ni eliminar cuentas, ni cambiar su nombre, estado, tipo o consultora; no se pueden registrar ni eliminar usuarios con cuenta, ni darles o quitarles un rol del catálogo. Siguen libres el permiso de tokens de API de la cuenta, los usuarios sin cuenta (administradores) y, en los usuarios con cuenta, la contraseña, el idioma, la foto, el segundo factor, los tokens de API y los roles fuera del catálogo. Las pantallas afectadas avisan de que esos datos se gestionan en el ERP.
+- Activar `replica` bloquea la gestión local en el acto: conviene hacerlo cuando el ERP ya tenga las cuentas y los accesos de la plataforma. La carga inicial la dirige el ERP: primero el snapshot de cuentas y después el de usuarios.
+- Catálogo de roles sincronizables: el puerto `SynchronizedRoleCatalog` con `DefaultSynchronizedRoleCatalog` (`ROLE_OWNER`, `ROLE_ADMIN`). Una plataforma con otro catálogo (Certification) sustituye el alias en su `services.yaml`:
+
+  ```yaml
+  App\Security\Application\User\Synchronize\SynchronizedRoleCatalog: '@App\Certification\…\CertificationSynchronizedRoleCatalog'
+  ```
+
+  Si no lo declara, sus roles funcionales se siguen gestionando a mano y el ERP solo iguala `ROLE_OWNER` y `ROLE_ADMIN`.
+- Las cuentas y los usuarios guardan la referencia del ERP en `account_ref` y `user_ref` (únicas). Una cuenta o un usuario eliminado localmente se restaura si el ERP lo vuelve a activar.
+- Prueba sin broker: con `ACCOUNT_SYNCHRONIZATION_MODE=replica` e `INTEGRATION_EVENTS_ENABLED=true`, escribir el sobre de un `erp.account.synchronized` con `source` `bioscore-erp` y la entrada de la plataforma en un fichero JSON y ejecutar `make sf c="integration:inject fichero.json"`; el `platform.account.reported` queda en el outbox.

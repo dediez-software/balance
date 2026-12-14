@@ -1,13 +1,9 @@
-{% if propertyName %}
-    {% set scope %}{% trans with {'{property}': propertyName} %}la propiedad {property}{% endtrans %}{% endset %}
-{% else %}
-    {% set scope %}{% trans %}toda la cuenta{% endtrans %}{% endset %}
-{% endif %}
+{% set scope = propertyName ? ('la propiedad {property}' | trans({'{property}': propertyName})) : ('toda la cuenta' | trans) %}
 <p>
     {% trans with {
-        '{account}': accountName,
-        '{distributor}': distributorName,
-        '{scope}': scope | trim
+        '{account}': accountName | e,
+        '{distributor}': distributorName | e,
+        '{scope}': scope | e
     } -%}
         La cuenta {account} ha retirado a {distributor} como distribuidor de {scope}.
     {%- endtrans %}

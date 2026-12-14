@@ -9,6 +9,7 @@ use App\Security\Application\User\UserAuthorizer;
 use App\Security\Application\User\UserImpersonationPolicy;
 use App\Security\Domain\Model\Account\AccountId;
 use App\Security\Domain\Model\User\Role;
+use App\Tests\Unit\Security\Application\Synchronization\ReplicaManagementPolicyMother;
 use App\Tests\Unit\Security\Domain\Model\Account\AccountMother;
 use App\Tests\Unit\Security\Domain\Model\User\UserMother;
 use App\Tests\Unit\Shared\Application\CurrentAccount\StubCurrentAccountIdProvider;
@@ -511,6 +512,48 @@ class UserAuthorizerTest extends TestCase
 
         $this->assertFalse($sut->canDoThat($subject, Action::Edit, $admin));
         $this->assertTrue($sut->canDoThat($admin, Action::Edit, $admin));
+    }
+
+    public function testInReplicaAdminCannotRegisterNorRemoveUsersWithAccount(): void
+    {
+        $sut = UserAuthorizerMother::create(ReplicaManagementPolicyMother::replica());
+        $subject = UserMother::fromUsernameAndRoleAndAccount('user@dediez.software', Role::User, AccountId::generate());
+        $admin = UserMother::adminUser();
+
+        $this->assertFalse($sut->canDoThat($subject, Action::Register, $admin));
+        $this->assertFalse($sut->canDoThat($subject, Action::Remove, $admin));
+        $this->assertTrue($sut->canDoThat($subject, Action::Edit, $admin));
+    }
+
+    public function testInReplicaAdminCanRegisterAndRemoveUsersWithoutAccount(): void
+    {
+        $sut = UserAuthorizerMother::create(ReplicaManagementPolicyMother::replica());
+        $subject = UserMother::fromUsernameAndRole('admin2@dediez.software', Role::Admin);
+        $admin = UserMother::superAdminUser();
+
+        $this->assertTrue($sut->canDoThat($subject, Action::Register, $admin));
+        $this->assertTrue($sut->canDoThat($subject, Action::Remove, $admin));
+    }
+
+    public function testInReplicaCatalogRolesOfUsersWithAccountCannotBeChanged(): void
+    {
+        $sut = UserAuthorizerMother::create(ReplicaManagementPolicyMother::replica());
+        $subject = UserMother::fromUsernameAndRoleAndAccount('user@dediez.software', Role::User, AccountId::generate());
+        $admin = UserMother::superAdminUser();
+
+        $this->assertFalse($sut->canChangeRole($subject, Role::Owner, $admin));
+        $this->assertFalse($sut->canChangeRole($subject, Role::Admin, $admin));
+        $this->assertTrue($sut->canChangeRole($subject, Role::SuperAdmin, $admin));
+    }
+
+    public function testInReplicaCatalogRolesOfUsersWithoutAccountCanBeChanged(): void
+    {
+        $sut = UserAuthorizerMother::create(ReplicaManagementPolicyMother::replica());
+        $subject = UserMother::fromUsernameAndRole('admin2@dediez.software', Role::User);
+        $admin = UserMother::superAdminUser();
+
+        $this->assertTrue($sut->canChangeRole($subject, Role::Owner, $admin));
+        $this->assertTrue($sut->canChangeRole($subject, Role::Admin, $admin));
     }
 
     private function createSUT(): UserAuthorizer

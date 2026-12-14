@@ -95,3 +95,12 @@ Feature:
         Then the status code should be 200
         And the response JSON attribute "account_id" should be null
         And property "333" should have 25 employees and 300 daily clients
+
+    Scenario: As a manager, I cannot unlink the property I manage from its account via API
+        Given account "MyCompany" with id "mycompany" exists
+        Given user "ana@dediez.software" with role "ROLE_USER" with id "ana" of account "mycompany" exists
+        Given property "Hotel" with id "111" of account "mycompany" exists
+        Given property "111" is managed by user "ana"
+        When I am authenticated in API as "ana@dediez.software"
+        And I send a "DELETE" request to "/api/es/properties/111/account"
+        Then the status code should be 403

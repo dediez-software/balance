@@ -1,5 +1,5 @@
 {% trans with {
-    '{year}': event.emissionFactor.year ~ '',
-    '{waste}': event.wasteId,
+    '{year}': (event.emissionFactor.year ~ '') | e,
+    '{waste}': event.wasteId | e,
     '{user}': element.userId | user_name
 } %}Se ha añadido el factor de emisión del año {year} al residuo {waste} por el usuario {user}{% endtrans %}

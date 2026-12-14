@@ -1,4 +1,4 @@
 {% trans with {
-    '{machineryFuel}': event.machineryFuelId,
+    '{machineryFuel}': event.machineryFuelId | e,
     '{user}': element.userId | user_name
 } %}Se ha eliminado el combustible de maquinaria {machineryFuel} por el usuario {user}{% endtrans %}

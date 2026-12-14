@@ -1,4 +1,4 @@
 {% trans with {
-    '{cateringItem}': event.cateringItemId,
+    '{cateringItem}': event.cateringItemId | e,
     '{user}': element.userId | user_name
 } %}Se ha eliminado el elemento de catering {cateringItem} por el usuario {user}{% endtrans %}

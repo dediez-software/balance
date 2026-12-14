@@ -1,4 +1,4 @@
 {% trans with {
-    '{mobility}': event.name,
+    '{mobility}': event.name | e,
     '{user}': element.userId | user_name
 } %}Se ha registrado la movilidad "{mobility}" por el usuario {user}{% endtrans %}

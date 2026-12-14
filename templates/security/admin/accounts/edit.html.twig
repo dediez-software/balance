@@ -11,6 +11,10 @@
     ~ account.name %}
 
 {% block content %}
+    {% if synchronized %}
+        <twig:Alert type="info">{{ 'Esta plataforma recibe las cuentas del ERP: el nombre, el estado, el tipo y la consultora solo se pueden cambiar allí.' | trans }}</twig:Alert>
+    {% endif %}
+
     {{ form_start(form) }}
         <twig:Card>
             <div class="row">

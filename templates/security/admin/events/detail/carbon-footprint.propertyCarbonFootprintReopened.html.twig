@@ -1,4 +1,4 @@
 {% trans with {
     '{user}': element.userId | user_name,
-    '{footprint}': event.propertyCarbonFootprintId ~ ''
+    '{footprint}': (event.propertyCarbonFootprintId ~ '') | e
 } %}{user} ha reabierto la huella de carbono {footprint}{% endtrans %}

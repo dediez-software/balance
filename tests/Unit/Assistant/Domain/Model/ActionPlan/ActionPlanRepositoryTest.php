@@ -9,7 +9,6 @@ use App\Assistant\Domain\Model\ActionPlan\ActionPlanFilter;
 use App\Assistant\Domain\Model\ActionPlan\ActionPlanId;
 use App\Assistant\Domain\Model\ActionPlan\ActionPlanRepository;
 use App\Assistant\Domain\Model\ActionPlan\ActionPlanStatus;
-use App\Assistant\Domain\Model\AssistantUsage;
 use App\Assistant\Domain\Model\Conversation\ConversationId;
 use App\Tests\Unit\Security\Domain\Model\User\UserMother;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -86,48 +85,6 @@ abstract class ActionPlanRepositoryTest extends KernelTestCase
         $this->clear();
 
         $this->assertSame([(string) $old->id()], $this->ids($repository->findByFilter(new ActionPlanFilter(proposedBefore: new \DateTimeImmutable('2026-11-11 09:00:00'), limit: 0))));
-    }
-
-    public function testTheCostOfAPlanCountsOnTheDayItWasExecuted(): void
-    {
-        $repository = $this->createSUT();
-        $user = UserMother::adminUser();
-        $lastNight = new \DateTimeImmutable('2026-11-10 23:50:00');
-        $plan = ActionPlanMother::executing($user->id(), now: $lastNight);
-        $plan->completeStep(1, 'Hecho', [], null, null, [], $lastNight);
-        $plan->completeStep(2, 'Hecho', [], null, null, [], $lastNight);
-        $plan->finish(new AssistantUsage('in-memory', 10, 10, 0, 0, '0.500000', 10), new \DateTimeImmutable('2026-11-11 00:10:00'));
-        $yesterday = ActionPlanMother::executing($user->id(), now: $lastNight);
-        $yesterday->interrupt('Interrumpido', $lastNight, new AssistantUsage('in-memory', 10, 10, 0, 0, '2.000000', 10));
-        $ofAnother = ActionPlanMother::executing(UserMother::superAdminUser()->id(), now: new \DateTimeImmutable('2026-11-11 08:00:00'));
-        $ofAnother->interrupt('Interrumpido', new \DateTimeImmutable('2026-11-11 08:00:00'), new AssistantUsage('in-memory', 10, 10, 0, 0, '3.000000', 10));
-
-        foreach ([$plan, $yesterday, $ofAnother] as $item) {
-            $repository->add($item);
-        }
-        $this->clear();
-
-        $this->assertSame('0.500000', $repository->costOfUserSince($user->id(), new \DateTimeImmutable('2026-11-11 00:00:00')));
-    }
-
-    public function testGroupsTheUsageOfThePlansByDayUserAndModel(): void
-    {
-        $repository = $this->createSUT();
-        $user = UserMother::adminUser();
-        $first = ActionPlanMother::executing($user->id(), now: new \DateTimeImmutable('2026-11-11 08:00:00'));
-        $first->finish(new AssistantUsage('in-memory', 100, 20, 0, 0, '0.250000', 10), new \DateTimeImmutable('2026-11-11 08:01:00'));
-        $second = ActionPlanMother::proposed($user->id(), now: new \DateTimeImmutable('2026-11-10 08:00:00'));
-        $repository->add($first);
-        $repository->add($second);
-        $this->clear();
-
-        $rows = $repository->usageRowsBetween(new \DateTimeImmutable('2026-11-11 00:00:00'), new \DateTimeImmutable('2026-11-12 00:00:00'));
-
-        $this->assertCount(1, $rows);
-        $this->assertSame(1, $rows[0]->messages);
-        $this->assertSame(100, $rows[0]->inputTokens);
-        $this->assertSame('0.250000', $rows[0]->costUsd);
-        $this->assertSame('in-memory', $rows[0]->model);
     }
 
     protected function clear(): void {}

@@ -55,6 +55,7 @@ class DoctrineUserRepository implements UserRepository
                 totpSecret: $user->totpSecret(),
                 pendingTotpSecret: $user->pendingTotpSecret(),
                 twoFactorChallenge: $user->twoFactorChallenge(),
+                userRef: $user->userRef(),
             );
         }
 
@@ -77,6 +78,32 @@ class DoctrineUserRepository implements UserRepository
                 $qb->expr()->eq('u.id', ':id'),
             )
             ->setParameter('id', $userId)
+            ->getQuery()
+            ->getOneOrNullResult()
+        ;
+    }
+
+    public function findIncludingRemoved(UserId $userId): ?User
+    {
+        return $this->manager->createQueryBuilder()
+            ->select('u, a')
+            ->from(User::class, 'u')
+            ->leftJoin('u.account', 'a')
+            ->where('u.id = :id')
+            ->setParameter('id', $userId)
+            ->getQuery()
+            ->getOneOrNullResult()
+        ;
+    }
+
+    public function findByReference(string $userRef): ?User
+    {
+        return $this->manager->createQueryBuilder()
+            ->select('u, a')
+            ->from(User::class, 'u')
+            ->leftJoin('u.account', 'a')
+            ->where('u.userRef = :ref')
+            ->setParameter('ref', $userRef)
             ->getQuery()
             ->getOneOrNullResult()
         ;

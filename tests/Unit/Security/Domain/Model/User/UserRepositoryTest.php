@@ -275,5 +275,51 @@ abstract class UserRepositoryTest extends KernelTestCase
         $this->assertEquals(6, $repository->totalResultsByFilter($filter));
     }
 
+    public function testFindIncludingRemovedReturnsRemovedUsers(): void
+    {
+        $repository = $this->createSUT();
+
+        $user = UserMother::registeredUser();
+        $repository->add($user);
+        $user->remove();
+        $repository->add($user);
+
+        $this->assertNull($repository->find($user->id()));
+
+        $recoverUser = $repository->findIncludingRemoved($user->id());
+
+        $this->assertNotNull($recoverUser);
+        $this->assertTrue($user->id()->equals($recoverUser->id()));
+    }
+
+    public function testFindByReferenceReturnsTheLinkedUser(): void
+    {
+        $repository = $this->createSUT();
+
+        $repository->add(UserMother::random());
+        $user = UserMother::linkedTo('linked@dediez.software', AccountId::generate(), 'erp-user-1', Role::Owner);
+        $repository->add($user);
+
+        $recoverUser = $repository->findByReference('erp-user-1');
+
+        $this->assertNotNull($recoverUser);
+        $this->assertTrue($user->id()->equals($recoverUser->id()));
+        $this->assertNull($repository->findByReference('erp-user-2'));
+    }
+
+    public function testFindByReferenceReturnsRemovedUsers(): void
+    {
+        $repository = $this->createSUT();
+
+        $user = UserMother::fromUsername('linked@dediez.software');
+        $user->linkReference('erp-user-1');
+        $repository->add($user);
+        $user->remove();
+        $repository->add($user);
+
+        $this->assertNull($repository->find($user->id()));
+        $this->assertNotNull($repository->findByReference('erp-user-1'));
+    }
+
     abstract protected function createSUT(): UserRepository;
 }
