@@ -251,3 +251,135 @@ Feature:
         Then the response status should be 404
         Then I see a text "Este enlace no es válido"
         Then I do not see a text "Elige tu país para ver el desglose"
+
+    Scenario: A property that changed account offers the projects of its current account
+        Given user "payment" with role "ROLE_ADMIN" exists
+        Given account "Previous" with id "666" exists
+        Given account "Current" with id "667" exists
+        Given property "Hotel A" with id "777" of account "667" exists
+        Given property "777" has type "Other"
+        Given trip calculation link with id "TL1" and token "token-abc" for property "777" of account "666" exists
+        Given mobility "Coche" with id "M1" and emission factor for the current year exists
+        Given social project "Escuela rural" with id "3333" and price per tonne "20" exists
+        Given project "3333" is adhered to account "666"
+        Given social project "Huerto urbano" with id "4444" and price per tonne "20" exists
+        Given project "4444" is adhered to account "667"
+        When I go to "/es/carbon-footprint/property-trip/token-abc/trip"
+        When I tick the checkbox "consent_accepted"
+        When I submit a form with "cameFromAnotherCity:yes|[legs][0][mobilityId]:M1|[legs][0][vehicleOccupants]:1|[legs][0][manualDistanceKm]:400|roundTrip:yes|trips:1|overnight:no" and button "Calcular mi huella"
+        Then I am redirected to route "public_carbon_footprint_property_trip_result"
+        When I click on link "Compensar mi huella"
+        Then the response status should be 200
+        Then I see a text "Huerto urbano"
+        Then I do not see a text "Escuela rural"
+
+    Scenario: A contribution to a property that changed account belongs to its current account
+        Given user "payment" with role "ROLE_ADMIN" exists
+        Given account "Previous" with id "666" exists
+        Given account "Current" with id "667" exists
+        Given property "Hotel A" with id "777" of account "667" exists
+        Given property "777" has type "Other"
+        Given trip calculation link with id "TL1" and token "token-abc" for property "777" of account "666" exists
+        Given mobility "Coche" with id "M1" and emission factor for the current year exists
+        Given european union country "España" with iso "ESP" and vat "21" and id "C-ES" exists
+        Given project "Reforestación" with id "1111" and price per tonne "20" exists
+        Given project "1111" is adhered to account "666"
+        Given project "1111" is adhered to account "667"
+        Given credit purchase "2222" for account "666" and project "1111" requesting "10" tonnes exists
+        Given credit purchase "2222" is validated with "10" tonnes and reference "REF-1"
+        Given credit purchase "3333" for account "667" and project "1111" requesting "10" tonnes exists
+        Given credit purchase "3333" is validated with "10" tonnes and reference "REF-2"
+        When I go to "/es/carbon-footprint/property-trip/token-abc/trip"
+        When I tick the checkbox "consent_accepted"
+        When I submit a form with "cameFromAnotherCity:yes|[legs][0][mobilityId]:M1|[legs][0][vehicleOccupants]:1|[legs][0][manualDistanceKm]:400|roundTrip:yes|trips:1|overnight:no" and button "Calcular mi huella"
+        Then I am redirected to route "public_carbon_footprint_property_trip_result"
+        When I click on link "Compensar mi huella"
+        When I click on link "Aportar"
+        When I submit a form with "mode:free|amount:40|name:Ana|email:ana@example.com|country:ESP" and button "Recalcular"
+        When I submit a form with "mode:free|amount:40|name:Ana|email:ana@example.com|country:ESP" and button "Pagar"
+        Then I am redirected to the payment gateway
+        Then the only contribution should belong to account "667" backed by the credit of account "667"
+
+    Scenario: Cancelling the payment of a contribution of the previous account of the property goes back to the result
+        Given user "payment" with role "ROLE_ADMIN" exists
+        Given account "Previous" with id "666" exists
+        Given account "Current" with id "667" exists
+        Given property "Hotel A" with id "777" of account "667" exists
+        Given property "777" has type "Other"
+        Given trip calculation link with id "TL1" and token "token-abc" for property "777" of account "666" exists
+        Given european union country "España" with iso "ESP" and vat "21" and id "C-ES" exists
+        Given social project "Escuela rural" with id "3333" and price per tonne "20" exists
+        Given project "3333" is adhered to account "666"
+        Given trip calculation "T1" of link "TL1" exists
+        Given contribution "C1" of account "666" for project "3333" with "2" tonnes from "property_trip_calculation" "T1" is pending until "+12 hours"
+        When I go to "/es/carbon-footprint/property-trip/token-abc/contribution/C1/cancel"
+        Then I am redirected to route "public_carbon_footprint_property_trip_result"
+        Then the response status should be 200
+        Then I see a text "Has cancelado el pago"
+        Then I see a text "Tu huella de carbono"
+
+    Scenario: Cancelling the payment of a contribution of the current account of the property goes back to the checkout
+        Given user "payment" with role "ROLE_ADMIN" exists
+        Given account "Previous" with id "666" exists
+        Given account "Current" with id "667" exists
+        Given property "Hotel A" with id "777" of account "667" exists
+        Given property "777" has type "Other"
+        Given trip calculation link with id "TL1" and token "token-abc" for property "777" of account "666" exists
+        Given european union country "España" with iso "ESP" and vat "21" and id "C-ES" exists
+        Given social project "Escuela rural" with id "3333" and price per tonne "20" exists
+        Given project "3333" is adhered to account "667"
+        Given trip calculation "T1" of link "TL1" exists
+        Given contribution "C1" of account "667" for project "3333" with "2" tonnes from "property_trip_calculation" "T1" is pending until "+12 hours"
+        When I go to "/es/carbon-footprint/property-trip/token-abc/contribution/C1/cancel"
+        Then I am redirected to route "public_carbon_footprint_property_trip_contribution_checkout"
+        Then the response status should be 200
+
+    Scenario: Cancelling the payment of a contribution of another link is not found
+        Given user "payment" with role "ROLE_ADMIN" exists
+        Given account "Previous" with id "666" exists
+        Given account "Current" with id "667" exists
+        Given property "Hotel A" with id "777" of account "667" exists
+        Given property "777" has type "Other"
+        Given trip calculation link with id "TL1" and token "token-abc" for property "777" of account "666" exists
+        Given property "Hotel B" with id "778" of account "667" exists
+        Given trip calculation link with id "TL2" and token "token-other" for property "778" of account "667" exists
+        Given social project "Escuela rural" with id "3333" and price per tonne "20" exists
+        Given project "3333" is adhered to account "667"
+        Given trip calculation "T2" of link "TL2" exists
+        Given contribution "C1" of account "667" for project "3333" with "2" tonnes from "property_trip_calculation" "T2" is pending until "+12 hours"
+        When I go to "/es/carbon-footprint/property-trip/token-abc/contribution/C1/cancel"
+        Then the response status should be 404
+
+    Scenario: The public pages of a property that changed account carry the branding of its current account
+        Given user "payment" with role "ROLE_ADMIN" exists
+        Given account "Previous" with id "666" exists
+        Given account "Current" with id "667" exists
+        Given account "666" has branding with primary colour "#8A2432"
+        Given account "667" has branding with primary colour "#1F6B3A"
+        Given property "Hotel A" with id "777" of account "667" exists
+        Given property "777" has type "Other"
+        Given active public landing for "property" "777" of account "667" with title "Bienvenido al Hotel A" exists
+        Given trip calculation link with id "TL1" and token "token-abc" for property "777" of account "666" exists
+        Given mobility "Coche" with id "M1" and emission factor for the current year exists
+        Given social project "Huerto urbano" with id "4444" and price per tonne "20" exists
+        Given project "4444" is adhered to account "667"
+        When I go to "/es/carbon-footprint/property-trip/token-abc"
+        Then the response status should be 200
+        Then I see a text "--brand-primary:#1F6B3A"
+        Then I do not see a text "#8A2432"
+        Then I see a text "Bienvenido al Hotel A"
+        When I go to "/es/carbon-footprint/property-trip/token-abc/trip"
+        Then the response status should be 200
+        Then I see a text "--brand-primary:#1F6B3A"
+        Then I do not see a text "#8A2432"
+        When I tick the checkbox "consent_accepted"
+        When I submit a form with "cameFromAnotherCity:yes|[legs][0][mobilityId]:M1|[legs][0][vehicleOccupants]:1|[legs][0][manualDistanceKm]:400|roundTrip:yes|trips:1|overnight:no" and button "Calcular mi huella"
+        Then I am redirected to route "public_carbon_footprint_property_trip_result"
+        Then the response status should be 200
+        Then I see a text "--brand-primary:#1F6B3A"
+        Then I do not see a text "#8A2432"
+        When I click on link "Compensar mi huella"
+        Then the response status should be 200
+        Then I see a text "--brand-primary:#1F6B3A"
+        Then I do not see a text "#8A2432"
+        Then I see a text "Huerto urbano"

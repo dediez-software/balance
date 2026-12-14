@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace App\CarbonFootprint\Infrastructure\UI\Web\Public\PropertyTrip\Contribution;
 
-use App\Balance\Domain\Model\ProjectContribution\ProjectContributionId;
 use App\Balance\Domain\Model\ProjectContribution\ProjectContributionRepository;
-use App\CarbonFootprint\Application\Trip\TripCalculationContributionOrigin;
 use App\CarbonFootprint\Application\TripCalculationLink\GetByToken\GetTripCalculationLinkByTokenService;
+use App\CarbonFootprint\Domain\Model\TripCalculation\TripCalculationRepository;
 use App\CarbonFootprint\Infrastructure\UI\Web\Public\PropertyTrip\PropertyTripPublicControllerTrait;
 use App\CarbonFootprint\Infrastructure\UI\Web\Public\PropertyTrip\PublicTripRoutes;
 use App\CarbonFootprint\Infrastructure\UI\Web\Public\PublicFormRateLimiter;
@@ -41,6 +40,7 @@ class CancelController extends AbstractController
         string $contributionId,
         GetTripCalculationLinkByTokenService $getByToken,
         ProjectContributionRepository $projectContributionRepository,
+        TripCalculationRepository $tripCalculationRepository,
         Request $request,
     ): Response {
         if ($limited = $this->propertyTripRateLimiter->check($request)) {
@@ -53,27 +53,27 @@ class CancelController extends AbstractController
             return $this->propertyTripInvalidResponse($this->propertyTripRateLimiter, $request);
         }
 
-        $projectContribution = $projectContributionRepository->find(new ProjectContributionId($contributionId));
-        $accountId = $this->accountIdOf($link);
-        $contributionAccountId = $projectContribution?->accountId();
+        $projectContribution = $this->resolveContribution($contributionId, $link, $projectContributionRepository, $tripCalculationRepository);
         $projectId = $projectContribution?->projectId();
         $originId = $projectContribution?->originId();
 
-        if (
-            null === $projectContribution
-            || null === $accountId
-            || null === $contributionAccountId
-            || !$accountId->equals($contributionAccountId)
-            || null === $projectId
-            || null === $originId
-            || TripCalculationContributionOrigin::for($link->tripCalculationLink) !== $projectContribution->origin()
-        ) {
+        if (null === $projectId || null === $originId) {
             return $this->propertyTripInvalidResponse($this->propertyTripRateLimiter, $request);
         }
 
         $this->addFlash('warning', new TranslatableMessage('Has cancelado el pago. Puedes volver a intentarlo cuando quieras.'));
 
-        return $this->redirectToRoute(PublicTripRoutes::for($link->tripCalculationLink)->name('_contribution_checkout'), [
+        $routes = PublicTripRoutes::for($link->tripCalculationLink);
+        $contributionAccountId = $projectContribution->accountId();
+
+        if (null === $contributionAccountId || null === $link->accountId || !$contributionAccountId->equals($link->accountId)) {
+            return $this->redirectToRoute($routes->name('_result'), [
+                'token' => $token,
+                'tripCalculationId' => $originId,
+            ]);
+        }
+
+        return $this->redirectToRoute($routes->name('_contribution_checkout'), [
             'token' => $token,
             'tripCalculationId' => $originId,
             'projectId' => (string) $projectId,

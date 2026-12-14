@@ -55,7 +55,7 @@ class ResultController extends AbstractController
             return $this->propertyTripInvalidResponse($this->propertyTripRateLimiter, $request);
         }
 
-        $this->brandFor($response->tripCalculationLink->accountId());
+        $this->brandFor($response->accountId);
 
         $tripCalculation = $tripCalculationRepository->find(new TripCalculationId($tripCalculationId));
         $linkId = $tripCalculation?->tripCalculationLinkId();
@@ -70,7 +70,7 @@ class ResultController extends AbstractController
             $mobilityNames[(string) $mobility->id()] = $mobility->name();
         }
 
-        $accountId = $response->tripCalculationLink->accountId() ?? $response->property?->accountId();
+        $accountId = $response->accountId;
         $hasContributionOptions = false;
         $offersContact = false;
 

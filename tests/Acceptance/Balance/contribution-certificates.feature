@@ -94,6 +94,32 @@ Feature:
         When I go to "/es/carbon-footprint/property-trip/token-other/contribution/C1/return"
         Then the response status should be 200
 
+    Scenario: The contributor keeps the confirmation and the certificate after the property changes account
+        Given account "Current" with id "667" exists
+        Given property "Hotel B" with id "778" of account "667" exists
+        Given trip calculation link with id "TL2" and token "token-moved" for property "778" of account "666" exists
+        Given social project "Escuela rural" with id "3333" and price per tonne "20" exists
+        Given project "3333" is adhered to account "666"
+        Given trip calculation "T2" of link "TL2" exists
+        Given contribution "C1" of account "666" for project "3333" with "2" tonnes from "property_trip_calculation" "T2" is pending until "+12 hours"
+        When the gateway notifies that the payment of contribution "C1" succeeded
+        When the queued messages are processed
+        When I go to "/es/carbon-footprint/property-trip/token-moved/contribution/C1/return"
+        Then the response status should be 200
+        Then I see a text "Descargar certificado"
+        When I download the certificate of contribution "C1" with token "token-moved"
+        Then the response status should be 200
+        When I download the certificate of contribution "C1" with token "token-abc"
+        Then the response status should be 404
+        When I email the certificate of contribution "C1" with token "token-moved" to "resend@example.com"
+        Then I am redirected to route "public_carbon_footprint_property_trip_contribution_return"
+        Then the response status should be 200
+        Then I see a text "Te hemos enviado el certificado por correo."
+        Then 1 emails with subject "Tu certificado de aportación" were sent to "resend@example.com"
+        When I email the certificate of contribution "C1" with token "token-abc" to "other@example.com"
+        Then the response status should be 404
+        Then 0 emails with subject "Tu certificado de aportación" were sent to "other@example.com"
+
     Scenario: Anybody can verify a compensation certificate against the document in their hands
         Given project "Reforestación" with id "1111" and price per tonne "20" exists
         Given project "1111" is adhered to account "666"

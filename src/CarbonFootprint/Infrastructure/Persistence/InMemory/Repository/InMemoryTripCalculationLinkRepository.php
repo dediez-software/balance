@@ -120,6 +120,14 @@ class InMemoryTripCalculationLinkRepository implements TripCalculationLinkReposi
             }
         }
 
+        if (null !== $filter->propertyIds) {
+            $propertyId = $tripCalculationLink->propertyId();
+
+            if (!$propertyId instanceof PropertyId || !array_any($filter->propertyIds, static fn(PropertyId $candidate): bool => $candidate->equals($propertyId))) {
+                return false;
+            }
+        }
+
         return true;
     }
 }

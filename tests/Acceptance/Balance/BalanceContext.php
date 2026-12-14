@@ -927,6 +927,16 @@ final class BalanceContext implements Context
         );
     }
 
+    #[When('I email the certificate of contribution :id with token :token to :email')]
+    public function iEmailTheCertificateOfContribution(string $id, string $token, string $email): void
+    {
+        $this->client->requestWithFiles(
+            'POST',
+            sprintf('/es/carbon-footprint/property-trip/%s/contribution/%s/certificate/email', $token, $id),
+            ['_token' => $this->client->csrfToken('property_trip_' . $token), 'email' => $email],
+        );
+    }
+
     public function getContributionCertificateRepository(): ContributionCertificateRepository
     {
         return $this->client->getContainer()->get(ContributionCertificateRepository::class);

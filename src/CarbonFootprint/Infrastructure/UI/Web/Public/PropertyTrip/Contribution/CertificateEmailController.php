@@ -60,13 +60,15 @@ class CertificateEmailController extends AbstractController
         }
 
         $link = $this->resolveLink($token, $getByToken);
-        $accountId = null !== $link ? $this->accountIdOf($link) : null;
 
-        if (
-            null === $link
-            || !$accountId instanceof AccountId
-            || null === $this->resolveContribution($contributionId, $link, $projectContributionRepository, $tripCalculationRepository)
-        ) {
+        if (null === $link) {
+            return $this->propertyTripInvalidResponse($this->propertyTripRateLimiter, $request);
+        }
+
+        $projectContribution = $this->resolveContribution($contributionId, $link, $projectContributionRepository, $tripCalculationRepository);
+        $accountId = $projectContribution?->accountId();
+
+        if (!$accountId instanceof AccountId) {
             return $this->propertyTripInvalidResponse($this->propertyTripRateLimiter, $request);
         }
 

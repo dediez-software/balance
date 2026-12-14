@@ -56,7 +56,7 @@ class EnterController extends AbstractController
         }
 
         $tripCalculation = $this->resolveTripCalculation($tripCalculationId, $link, $tripCalculationRepository);
-        $accountId = $this->accountIdOf($link);
+        $accountId = $link->accountId;
 
         if (null === $tripCalculation || !$accountId instanceof AccountId) {
             return $this->propertyTripInvalidResponse($this->propertyTripRateLimiter, $request);

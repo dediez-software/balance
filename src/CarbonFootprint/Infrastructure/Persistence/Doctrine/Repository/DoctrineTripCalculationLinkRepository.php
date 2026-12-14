@@ -136,6 +136,17 @@ class DoctrineTripCalculationLinkRepository implements TripCalculationLinkReposi
             ;
         }
 
+        if (null !== $filter->propertyIds) {
+            if ([] === $filter->propertyIds) {
+                $qb->andWhere('1 = 0');
+            } else {
+                $qb
+                    ->andWhere($qb->expr()->in('t.propertyId', ':propertyIds'))
+                    ->setParameter('propertyIds', array_map(static fn(PropertyId $propertyId): string => (string) $propertyId, $filter->propertyIds))
+                ;
+            }
+        }
+
         return $qb;
     }
 }

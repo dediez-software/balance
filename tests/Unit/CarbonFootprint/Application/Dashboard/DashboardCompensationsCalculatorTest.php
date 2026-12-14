@@ -25,6 +25,8 @@ use App\Tests\Unit\CarbonFootprint\Domain\Model\TripCalculation\TripCalculationM
 use App\Tests\Unit\CarbonFootprint\Domain\Model\TripCalculation\TripCalculationRepositoryMother;
 use App\Tests\Unit\CarbonFootprint\Domain\Model\TripCalculationLink\TripCalculationLinkMother;
 use App\Tests\Unit\CarbonFootprint\Domain\Model\TripCalculationLink\TripCalculationLinkRepositoryMother;
+use App\Tests\Unit\Property\Domain\Model\Property\PropertyMother;
+use App\Tests\Unit\Property\Domain\Model\Property\PropertyRepositoryMother;
 use PHPUnit\Framework\TestCase;
 
 class DashboardCompensationsCalculatorTest extends TestCase
@@ -64,7 +66,11 @@ class DashboardCompensationsCalculatorTest extends TestCase
         ));
         $attendeeSurveyResponseRepository->add(AttendeeSurveyResponseMother::fromAttendeeSurveyId((string) $attendeeSurvey->id()));
 
-        $tripCalculationLink = TripCalculationLinkMother::fromPropertyIdAndAccount((string) PropertyId::generate(), self::ACCOUNT_ID);
+        $property = PropertyMother::fromNameAndAccountAndId('Hotel', self::ACCOUNT_ID, (string) PropertyId::generate());
+        $propertyRepository = PropertyRepositoryMother::inMemory();
+        $propertyRepository->add($property);
+
+        $tripCalculationLink = TripCalculationLinkMother::fromPropertyIdAndAccount((string) $property->id(), self::ACCOUNT_ID);
         $tripCalculationLinkRepository->add($tripCalculationLink);
         $tripCalculationRepository->add(TripCalculationMother::fromLinkId((string) $tripCalculationLink->id()));
         $tripCalculationRepository->add(TripCalculationMother::fromLinkId((string) $tripCalculationLink->id()));
@@ -95,6 +101,7 @@ class DashboardCompensationsCalculatorTest extends TestCase
             attendeeSurveyResponseRepository: $attendeeSurveyResponseRepository,
             tripCalculationLinkRepository: $tripCalculationLinkRepository,
             tripCalculationRepository: $tripCalculationRepository,
+            propertyRepository: $propertyRepository,
         );
 
         $compensations = $sut($accountId, (int) (new \DateTimeImmutable('NOW'))->format('Y'));
@@ -142,6 +149,7 @@ class DashboardCompensationsCalculatorTest extends TestCase
             attendeeSurveyResponseRepository: AttendeeSurveyResponseRepositoryMother::inMemory(),
             tripCalculationLinkRepository: $tripCalculationLinkRepository,
             tripCalculationRepository: $tripCalculationRepository,
+            propertyRepository: PropertyRepositoryMother::inMemory(),
         );
 
         $compensations = $sut($accountId, (int) (new \DateTimeImmutable('NOW'))->format('Y'));
@@ -151,6 +159,40 @@ class DashboardCompensationsCalculatorTest extends TestCase
         $this->assertSame(1, $compensations->tripCalculationLinks);
         $this->assertSame(1, $compensations->tripCalculations);
         $this->assertSame(1, $compensations->voluntaryContributors);
+    }
+
+    public function testItCountsTheTripCalculationsOfAPropertyInItsCurrentAccount(): void
+    {
+        $tripCalculationLinkRepository = TripCalculationLinkRepositoryMother::inMemory();
+        $tripCalculationRepository = TripCalculationRepositoryMother::inMemory();
+        $propertyRepository = PropertyRepositoryMother::inMemory();
+
+        $property = PropertyMother::fromNameAndAccountAndId('Hotel', self::ACCOUNT_ID, (string) PropertyId::generate());
+        $propertyRepository->add($property);
+
+        $tripCalculationLink = TripCalculationLinkMother::fromPropertyIdAndAccount((string) $property->id(), 'previous-account-id');
+        $tripCalculationLinkRepository->add($tripCalculationLink);
+        $tripCalculationRepository->add(TripCalculationMother::fromLinkId((string) $tripCalculationLink->id()));
+        $tripCalculationRepository->add(TripCalculationMother::fromLinkId((string) $tripCalculationLink->id()));
+
+        $sut = new DashboardCompensationsCalculator(
+            projectContributionRepository: ProjectContributionRepositoryMother::inMemory(),
+            contributionsAggregator: new ProjectContributionsAggregator(),
+            projectRepository: ProjectRepositoryMother::inMemory(),
+            attendeeSurveyRepository: AttendeeSurveyRepositoryMother::inMemory(),
+            attendeeSurveyResponseRepository: AttendeeSurveyResponseRepositoryMother::inMemory(),
+            tripCalculationLinkRepository: $tripCalculationLinkRepository,
+            tripCalculationRepository: $tripCalculationRepository,
+            propertyRepository: $propertyRepository,
+        );
+
+        $current = $sut(new AccountId(self::ACCOUNT_ID), 2026);
+        $previous = $sut(new AccountId('previous-account-id'), 2026);
+
+        $this->assertSame(1, $current->tripCalculationLinks);
+        $this->assertSame(2, $current->tripCalculations);
+        $this->assertSame(0, $previous->tripCalculationLinks);
+        $this->assertSame(0, $previous->tripCalculations);
     }
 
     public function testItReturnsEmptyCompensationsWhenThereIsNoActivity(): void
@@ -163,6 +205,7 @@ class DashboardCompensationsCalculatorTest extends TestCase
             attendeeSurveyResponseRepository: AttendeeSurveyResponseRepositoryMother::inMemory(),
             tripCalculationLinkRepository: TripCalculationLinkRepositoryMother::inMemory(),
             tripCalculationRepository: TripCalculationRepositoryMother::inMemory(),
+            propertyRepository: PropertyRepositoryMother::inMemory(),
         );
 
         $compensations = $sut(null, 2026);

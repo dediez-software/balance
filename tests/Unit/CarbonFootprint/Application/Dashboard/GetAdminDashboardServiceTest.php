@@ -36,6 +36,7 @@ use App\Tests\Unit\CarbonFootprint\Domain\Model\TripCalculation\TripCalculationR
 use App\Tests\Unit\CarbonFootprint\Domain\Model\TripCalculationLink\TripCalculationLinkRepositoryMother;
 use App\Tests\Unit\EventOperations\Domain\Model\Event\EventMother;
 use App\Tests\Unit\EventOperations\Domain\Model\Event\EventRepositoryMother;
+use App\Tests\Unit\Property\Domain\Model\Property\PropertyRepositoryMother;
 use App\Tests\Unit\Security\Domain\Model\Account\AccountMother;
 use App\Tests\Unit\Security\Domain\Model\Account\AccountRepositoryMother;
 use App\Tests\Unit\Security\Domain\Model\User\UserMother;
@@ -173,6 +174,7 @@ class GetAdminDashboardServiceTest extends TestCase
             attendeeSurveyResponseRepository: AttendeeSurveyResponseRepositoryMother::inMemory(),
             tripCalculationLinkRepository: TripCalculationLinkRepositoryMother::inMemory(),
             tripCalculationRepository: TripCalculationRepositoryMother::inMemory(),
+            propertyRepository: PropertyRepositoryMother::inMemory(),
         );
     }
 }

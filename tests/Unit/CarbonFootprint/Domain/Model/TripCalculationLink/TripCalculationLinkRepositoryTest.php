@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\CarbonFootprint\Domain\Model\TripCalculationLink;
 
+use App\CarbonFootprint\Domain\Model\TripCalculationLink\TripCalculationLink;
 use App\CarbonFootprint\Domain\Model\TripCalculationLink\TripCalculationLinkFilter;
 use App\CarbonFootprint\Domain\Model\TripCalculationLink\TripCalculationLinkRepository;
 use App\CarbonFootprint\Domain\Model\TripCalculationLink\TripDestinationMode;
@@ -66,6 +67,41 @@ abstract class TripCalculationLinkRepositoryTest extends KernelTestCase
         $this->assertCount(2, $repository->findByFilter($filter));
         $this->assertSame(2, $repository->totalResultsByFilter($filter));
         $this->assertSame(3, $repository->totalResultsByFilter(new TripCalculationLinkFilter(limit: 0)));
+    }
+
+    public function testFindByFilterByPropertyIds(): void
+    {
+        $repository = $this->createSUT();
+
+        $firstPropertyId = PropertyId::generate();
+        $secondPropertyId = PropertyId::generate();
+        $firstLink = TripCalculationLinkMother::fromPropertyId((string) $firstPropertyId);
+        $secondLink = TripCalculationLinkMother::fromPropertyId((string) $secondPropertyId);
+        $repository->add($firstLink);
+        $repository->add($secondLink);
+        $repository->add(TripCalculationLinkMother::fromPropertyId((string) PropertyId::generate()));
+        $repository->add(TripCalculationLinkMother::forAccount((string) AccountId::generate()));
+
+        $filter = new TripCalculationLinkFilter(propertyIds: [$firstPropertyId, $secondPropertyId], limit: 0);
+
+        $this->assertEqualsCanonicalizing(
+            [(string) $firstLink->id(), (string) $secondLink->id()],
+            array_map(static fn(TripCalculationLink $link): string => (string) $link->id(), $repository->findByFilter($filter)),
+        );
+        $this->assertSame(2, $repository->totalResultsByFilter($filter));
+    }
+
+    public function testFindByFilterWithoutPropertyIdsReturnsNothing(): void
+    {
+        $repository = $this->createSUT();
+
+        $repository->add(TripCalculationLinkMother::registeredTripCalculationLink());
+        $repository->add(TripCalculationLinkMother::forAccount((string) AccountId::generate()));
+
+        $filter = new TripCalculationLinkFilter(propertyIds: [], limit: 0);
+
+        $this->assertSame([], $repository->findByFilter($filter));
+        $this->assertSame(0, $repository->totalResultsByFilter($filter));
     }
 
     public function testFindByToken(): void

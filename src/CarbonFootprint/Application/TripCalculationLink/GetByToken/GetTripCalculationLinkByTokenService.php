@@ -54,6 +54,7 @@ final class GetTripCalculationLinkByTokenService
             return new GetTripCalculationLinkByTokenResponse(
                 tripCalculationLink: $tripCalculationLink,
                 property: null,
+                accountId: $accountId,
                 mobilities: $mobilities,
                 geoEnabled: $this->placeFinder->isOperative(),
                 maxLegs: $this->maxLegs,
@@ -76,6 +77,7 @@ final class GetTripCalculationLinkByTokenService
         return new GetTripCalculationLinkByTokenResponse(
             tripCalculationLink: $tripCalculationLink,
             property: $property,
+            accountId: $property->accountId(),
             mobilities: $mobilities,
             geoEnabled: $this->placeFinder->isOperative() && null !== $this->propertyLocator->locate($property),
             maxLegs: $this->maxLegs,

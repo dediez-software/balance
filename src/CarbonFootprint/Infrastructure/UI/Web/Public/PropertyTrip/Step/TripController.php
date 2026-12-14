@@ -52,7 +52,7 @@ class TripController extends AbstractController
             return $this->propertyTripInvalidResponse($this->propertyTripRateLimiter, $request);
         }
 
-        $this->brandFor($response->tripCalculationLink->accountId());
+        $this->brandFor($response->accountId);
 
         $scope = $response->tripCalculationLink->scope();
         $routes = PublicTripRoutes::for($response->tripCalculationLink);

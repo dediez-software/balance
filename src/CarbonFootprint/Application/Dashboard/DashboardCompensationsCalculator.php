@@ -22,6 +22,10 @@ use App\CarbonFootprint\Domain\Model\TripCalculationLink\TripCalculationLink;
 use App\CarbonFootprint\Domain\Model\TripCalculationLink\TripCalculationLinkFilter;
 use App\CarbonFootprint\Domain\Model\TripCalculationLink\TripCalculationLinkId;
 use App\CarbonFootprint\Domain\Model\TripCalculationLink\TripCalculationLinkRepository;
+use App\Property\Domain\Model\Property\Property;
+use App\Property\Domain\Model\Property\PropertyFilter;
+use App\Property\Domain\Model\Property\PropertyId;
+use App\Property\Domain\Model\Property\PropertyRepository;
 use App\Security\Domain\Model\Account\AccountId;
 
 final class DashboardCompensationsCalculator
@@ -48,6 +52,7 @@ final class DashboardCompensationsCalculator
         private AttendeeSurveyResponseRepository $attendeeSurveyResponseRepository,
         private TripCalculationLinkRepository $tripCalculationLinkRepository,
         private TripCalculationRepository $tripCalculationRepository,
+        private PropertyRepository $propertyRepository,
     ) {}
 
     public function __invoke(?AccountId $accountId, int $periodYear): DashboardCompensations
@@ -153,8 +158,25 @@ final class DashboardCompensationsCalculator
     {
         return array_map(
             static fn(TripCalculationLink $tripCalculationLink): TripCalculationLinkId => $tripCalculationLink->id(),
-            $this->tripCalculationLinkRepository->findByFilter(new TripCalculationLinkFilter(accountId: $accountId, limit: 0)),
+            $this->tripCalculationLinks($accountId),
         );
+    }
+
+    /** @return list<TripCalculationLink> */
+    private function tripCalculationLinks(?AccountId $accountId): array
+    {
+        if (!$accountId instanceof AccountId) {
+            return $this->tripCalculationLinkRepository->findByFilter(new TripCalculationLinkFilter(limit: 0));
+        }
+
+        $propertyIds = array_values(array_map(
+            static fn(Property $property): PropertyId => $property->id(),
+            $this->propertyRepository->findByFilter(new PropertyFilter(accountId: $accountId, limit: 0)),
+        ));
+        $propertyLinks = $this->tripCalculationLinkRepository->findByFilter(new TripCalculationLinkFilter(propertyIds: $propertyIds, limit: 0));
+        $accountLink = $this->tripCalculationLinkRepository->findForAccount($accountId);
+
+        return $accountLink instanceof TripCalculationLink ? [$accountLink, ...$propertyLinks] : $propertyLinks;
     }
 
     /** @param list<TripCalculationLinkId> $tripCalculationLinkIds */

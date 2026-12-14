@@ -213,7 +213,7 @@ class GetOwnerDashboardServiceTest extends TestCase
             propertyRepository: $propertyRepository,
             companyRepository: $companyRepository,
             emissionsBreakdownCalculator: new EmissionsBreakdownCalculator($activityRepository),
-            dashboardCompensationsCalculator: $this->createCompensationsCalculator(),
+            dashboardCompensationsCalculator: $this->createCompensationsCalculator($propertyRepository),
             organizationalDashboardCalculator: $this->createOrganizationalDashboardCalculator($activityRepository, $propertyRepository, $companyRepository),
             authorizer: new OwnerDashboardAuthorizer(),
             accountFeaturesPolicy: AccountFeaturesPolicyMother::forAccount(new AccountId(self::ACCOUNT_ID), $features),
@@ -239,7 +239,7 @@ class GetOwnerDashboardServiceTest extends TestCase
         );
     }
 
-    private function createCompensationsCalculator(): DashboardCompensationsCalculator
+    private function createCompensationsCalculator(PropertyRepository $propertyRepository): DashboardCompensationsCalculator
     {
         return new DashboardCompensationsCalculator(
             projectContributionRepository: ProjectContributionRepositoryMother::inMemory(),
@@ -249,6 +249,7 @@ class GetOwnerDashboardServiceTest extends TestCase
             attendeeSurveyResponseRepository: AttendeeSurveyResponseRepositoryMother::inMemory(),
             tripCalculationLinkRepository: TripCalculationLinkRepositoryMother::inMemory(),
             tripCalculationRepository: TripCalculationRepositoryMother::inMemory(),
+            propertyRepository: $propertyRepository,
         );
     }
 }

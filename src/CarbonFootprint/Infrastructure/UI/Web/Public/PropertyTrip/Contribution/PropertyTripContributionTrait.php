@@ -20,7 +20,6 @@ use App\CarbonFootprint\Domain\Model\TripCalculationLink\TripCalculationLinkToke
 use App\CarbonFootprint\Infrastructure\UI\Web\ProjectContribution\ContributionGalleryTrait;
 use App\CarbonFootprint\Infrastructure\UI\Web\ProjectContribution\ContributionRoutes;
 use App\CarbonFootprint\Infrastructure\UI\Web\Public\PropertyTrip\PublicTripRoutes;
-use App\Security\Domain\Model\Account\AccountId;
 use App\Security\Infrastructure\UI\Web\Branding\BrandedPublicControllerTrait;
 
 trait PropertyTripContributionTrait
@@ -64,7 +63,7 @@ trait PropertyTripContributionTrait
             return null;
         }
 
-        $this->brandFor($link->tripCalculationLink->accountId());
+        $this->brandFor($link->accountId);
 
         return $link;
     }
@@ -91,15 +90,10 @@ trait PropertyTripContributionTrait
         TripCalculationRepository $tripCalculationRepository,
     ): ?ProjectContribution {
         $projectContribution = $projectContributionRepository->find(new ProjectContributionId($contributionId));
-        $accountId = $this->accountIdOf($link);
-        $contributionAccountId = $projectContribution?->accountId();
         $originId = $projectContribution?->originId();
 
         if (
             null === $projectContribution
-            || null === $accountId
-            || null === $contributionAccountId
-            || !$accountId->equals($contributionAccountId)
             || TripCalculationContributionOrigin::for($link->tripCalculationLink) !== $projectContribution->origin()
             || null === $originId
             || null === $this->resolveTripCalculation($originId, $link, $tripCalculationRepository)
@@ -108,10 +102,5 @@ trait PropertyTripContributionTrait
         }
 
         return $projectContribution;
-    }
-
-    private function accountIdOf(GetTripCalculationLinkByTokenResponse $link): ?AccountId
-    {
-        return $link->tripCalculationLink->accountId() ?? $link->property?->accountId();
     }
 }

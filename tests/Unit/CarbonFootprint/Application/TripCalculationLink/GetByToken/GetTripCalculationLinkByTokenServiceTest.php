@@ -18,6 +18,7 @@ use App\Property\Domain\Model\Property\PropertyType;
 use App\Property\Infrastructure\Persistence\InMemory\Repository\InMemoryPropertyRepository;
 use App\Security\Domain\Model\Account\Account;
 use App\Security\Domain\Model\Account\AccountFeatures;
+use App\Security\Domain\Model\Account\AccountId;
 use App\Security\Infrastructure\Persistence\InMemory\Repository\InMemoryAccountRepository;
 use App\Shared\Domain\Event\DomainEventPublisher;
 use App\Shared\Infrastructure\Geo\NullPlaceFinder;
@@ -50,6 +51,7 @@ class GetTripCalculationLinkByTokenServiceTest extends TestCase
 
         $this->assertSame($link, $response->tripCalculationLink);
         $this->assertSame('MyAccount', $response->ownerName);
+        $this->assertEquals(new AccountId('account-id'), $response->accountId);
         $this->assertFalse($response->assumesOvernightStay);
     }
 
@@ -85,6 +87,29 @@ class GetTripCalculationLinkByTokenServiceTest extends TestCase
         $this->createSUT($account)(new GetTripCalculationLinkByTokenRequest($link->token()));
     }
 
+    public function testReturnsTheCurrentAccountOfThePropertyAndNotTheOneOfTheLink(): void
+    {
+        $previousAccount = AccountMother::withFeatures('Previous', 'previous-account-id', new AccountFeatures(propertyTripCalculators: false));
+        $currentAccount = AccountMother::withFeatures('Current', 'account-id', new AccountFeatures());
+        $link = $this->linkToPropertyOfAccount('account-id', linkAccountId: 'previous-account-id');
+
+        $response = $this->createSUT($previousAccount, $currentAccount)(new GetTripCalculationLinkByTokenRequest($link->token()));
+
+        $this->assertEquals(new AccountId('account-id'), $response->accountId);
+        $this->assertEquals(new AccountId('previous-account-id'), $response->tripCalculationLink->accountId());
+    }
+
+    public function testThrowsForThePropertyLinkWhenTheCurrentAccountHasNoPropertyTripCalculators(): void
+    {
+        $previousAccount = AccountMother::withFeatures('Previous', 'previous-account-id', new AccountFeatures());
+        $currentAccount = AccountMother::withFeatures('Current', 'account-id', new AccountFeatures(propertyTripCalculators: false));
+        $link = $this->linkToPropertyOfAccount('account-id', linkAccountId: 'previous-account-id');
+
+        $this->expectException(TripCalculationLinkTokenInvalidException::class);
+
+        $this->createSUT($previousAccount, $currentAccount)(new GetTripCalculationLinkByTokenRequest($link->token()));
+    }
+
     public function testAssumesTheOvernightStayForAnAccommodation(): void
     {
         $account = AccountMother::withFeatures('MyAccount', 'account-id', new AccountFeatures());
@@ -115,7 +140,7 @@ class GetTripCalculationLinkByTokenServiceTest extends TestCase
         $this->assertFalse($response->assumesOvernightStay);
     }
 
-    private function linkToPropertyOfAccount(string $accountId, ?PropertyType $propertyType = PropertyType::Hotel, ?TripCalculationScope $scope = null): TripCalculationLink
+    private function linkToPropertyOfAccount(string $accountId, ?PropertyType $propertyType = PropertyType::Hotel, ?TripCalculationScope $scope = null, ?string $linkAccountId = null): TripCalculationLink
     {
         $property = PropertyMother::fromNameAndAccountAndIdAndType('Hotel', $accountId, (string) PropertyId::generate(), $propertyType);
         $this->propertyRepository->add($property);
@@ -123,7 +148,7 @@ class GetTripCalculationLinkByTokenServiceTest extends TestCase
         $link = TripCalculationLinkMother::from(
             propertyId: (string) $property->id(),
             id: (string) TripCalculationLinkId::generate(),
-            accountId: $accountId,
+            accountId: $linkAccountId ?? $accountId,
             scope: $scope,
         );
         $this->tripCalculationLinkRepository->add($link);
@@ -131,16 +156,22 @@ class GetTripCalculationLinkByTokenServiceTest extends TestCase
         return $link;
     }
 
-    private function createSUT(Account $account): GetTripCalculationLinkByTokenService
+    private function createSUT(Account ...$accounts): GetTripCalculationLinkByTokenService
     {
+        $accountsById = [];
+
+        foreach ($accounts as $account) {
+            $accountsById[(string) $account->id()] = $account;
+        }
+
         return new GetTripCalculationLinkByTokenService(
             $this->tripCalculationLinkRepository,
             $this->propertyRepository,
             new InMemoryMobilityRepository(),
             new PropertyLocator(),
             new NullPlaceFinder(),
-            new InMemoryAccountRepository([(string) $account->id() => $account]),
-            AccountFeaturesPolicyMother::create([$account]),
+            new InMemoryAccountRepository($accountsById),
+            AccountFeaturesPolicyMother::create(array_values($accountsById)),
         );
     }
 }
