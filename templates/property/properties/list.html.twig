@@ -14,7 +14,9 @@
             'label': 'País' | trans
         },  {
             'label': 'Empresa' | trans
-        },  {
+        }, {
+            'label': 'Gestores' | trans
+        }, {
             'label': 'Fecha de registro' | trans,
             'sortable': true,
             'sortableBy': 'registeredAt'
@@ -28,6 +30,11 @@
         <td>{{ element.info.destinationId | destination_name }}</td>
         <td>{{ element.info.countryId | country_name }}</td>
         <td>{{ element.companyId | company_name }}</td>
+        <td>
+            {%- for managerId in element.managerIds -%}
+                {{ managerId | user_name | trans | raw }}{{ loop.last ? '' : ', ' }}
+            {%- endfor -%}
+        </td>
         <td>{{ element.registeredAt | date('d/m/Y') }}</td>
         <td>
             {% if element | is_authorized('edit') %}
@@ -42,5 +49,7 @@
 {% endblock %}
 
 {% block list_actions %}
-    <twig:Link:Register path="{{ path('properties_register') }}" />
+    {% if canRegister %}
+        <twig:Link:Register path="{{ path('properties_register') }}" />
+    {% endif %}
 {% endblock list_actions %}

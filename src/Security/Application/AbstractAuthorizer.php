@@ -61,6 +61,7 @@ abstract class AbstractAuthorizer implements Authorizer
             Action::History => $this->canHistory($subject, $user),
             Action::Impersonate => $this->canImpersonate($subject, $user),
             Action::Supervise => $this->canSupervise($subject, $user),
+            Action::AssignManagers => $this->canAssignManagers($subject, $user),
         };
     }
 
@@ -96,6 +97,11 @@ abstract class AbstractAuthorizer implements Authorizer
     }
 
     protected function canSupervise(mixed $subject, User $user): bool
+    {
+        return false;
+    }
+
+    protected function canAssignManagers(mixed $subject, User $user): bool
     {
         return false;
     }

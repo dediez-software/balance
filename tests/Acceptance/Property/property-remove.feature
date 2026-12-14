@@ -36,3 +36,12 @@ Feature:
         When I am logged as "owner@dediez.software"
         When I go to "/es/properties/remove/333" with csrf token "remove"
         Then the response status should be 403
+
+    Scenario: As a manager, I can't remove the property I manage
+        Given account "MyCompany" with id "mycompany" exists
+        Given user "ana@dediez.software" with role "ROLE_USER" with id "ana" of account "mycompany" exists
+        Given property "Hotel" with id "111" of account "mycompany" exists
+        Given property "111" is managed by user "ana"
+        When I am logged as "ana@dediez.software"
+        When I go to "/es/properties/remove/111" with csrf token "remove"
+        Then the response status should be 403

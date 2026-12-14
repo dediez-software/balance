@@ -28,7 +28,7 @@ class ReleasePropertyAccountService implements CommandHandler
             throw new \InvalidArgumentException('Property not found');
         }
 
-        $this->authorizer->denyUnlessCanDoThat($property, Action::Edit, $user);
+        $this->authorizer->denyUnlessCanDoThat($property, Action::Remove, $user);
 
         $property->releaseAccount();
 

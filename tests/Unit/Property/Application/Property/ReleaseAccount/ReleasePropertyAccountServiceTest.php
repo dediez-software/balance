@@ -17,6 +17,7 @@ use App\Property\Infrastructure\Persistence\InMemory\Repository\InMemoryProperty
 use App\Security\Application\UnauthorizedActionException;
 use App\Security\Domain\Model\Account\AccountId;
 use App\Security\Domain\Model\User\Role;
+use App\Security\Domain\Model\User\UserId;
 use App\Shared\Domain\Event\DomainEventPublisher;
 use App\Tests\Unit\Property\Domain\Model\Property\PropertyMother;
 use App\Tests\Unit\Property\Domain\Model\Property\PropertyRepositoryMother;
@@ -126,6 +127,26 @@ class ReleasePropertyAccountServiceTest extends TestCase
         $this->expectException(UnauthorizedActionException::class);
 
         $sut(new ReleasePropertyAccountRequest(propertyId: $property->id()), UserMother::fromUsernameAndRoleAndAccount('user', Role::User, $accountId));
+    }
+
+    public function testManagerCannotRelease(): void
+    {
+        $repository = PropertyRepositoryMother::inMemory();
+
+        $property = PropertyMother::managedBy('Hotel', 'account-a', 'hotel', new UserId('ana'));
+        $repository->add($property);
+
+        try {
+            $this->createSUT($repository)(
+                new ReleasePropertyAccountRequest(propertyId: $property->id()),
+                UserMother::from(new UserId('ana'), 'ana', Role::User, new AccountId('account-a')),
+            );
+            $this->fail('UnauthorizedActionException expected');
+        } catch (UnauthorizedActionException) {
+        }
+
+        $this->assertEquals(new AccountId('account-a'), $property->accountId());
+        $this->assertTrue($property->isManagedBy(new UserId('ana')));
     }
 
     public function testThrowsWhenPropertyDoesNotExist(): void

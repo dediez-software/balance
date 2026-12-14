@@ -1,0 +1,10 @@
+<p>
+    {% trans with {
+        '{property}': property.name | e
+    } -%}Te han asignado la gestión de la propiedad {property}. Ya puedes ver y editar sus datos.{%- endtrans %}
+</p>
+<p>
+    <a href="{{ path('properties_edit', {'propertyId': property.id}) }}">
+        {% trans -%}Ver la propiedad{%- endtrans -%}
+    </a>
+</p>

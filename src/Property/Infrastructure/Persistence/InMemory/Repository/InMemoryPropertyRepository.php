@@ -14,6 +14,7 @@ use App\Property\Domain\Model\Property\PropertyFilter;
 use App\Property\Domain\Model\Property\PropertyId;
 use App\Property\Domain\Model\Property\PropertyRepository;
 use App\Security\Domain\Model\Account\AccountId;
+use App\Security\Domain\Model\User\UserId;
 use Symfony\Component\DependencyInjection\Attribute\When;
 
 #[When(env: 'test')]
@@ -169,6 +170,10 @@ class InMemoryPropertyRepository implements PropertyRepository
             }
 
             if ($filter->countryId instanceof CountryId && (null == $property->info()->countryId() || false === $filter->countryId->equals($property->info()->countryId()))) {
+                continue;
+            }
+
+            if ($filter->managerId instanceof UserId && !$property->isManagedBy($filter->managerId)) {
                 continue;
             }
 

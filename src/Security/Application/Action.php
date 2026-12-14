@@ -29,4 +29,6 @@ enum Action: string
     case Admin = 'admin';
 
     case Supervise = 'supervise';
+
+    case AssignManagers = 'assign_managers';
 }

@@ -69,3 +69,26 @@ Feature:
         When I am logged as "owner@dediez.software"
         When I go to "/es/properties/edit/333"
         Then the response status should be 403
+
+    Scenario: As a manager, I can edit the property I manage
+        Given account "MyCompany" with id "mycompany" exists
+        Given user "ana@dediez.software" with role "ROLE_USER" with id "ana" of account "mycompany" exists
+        Given property "Hotel" with id "111" of account "mycompany" exists
+        Given property "Rural" with id "222" of account "mycompany" exists
+        Given property "111" is managed by user "ana"
+        When I am logged as "ana@dediez.software"
+        When I go to "/es/properties/edit/111"
+        When I submit a form with "name:OtherHotel" and button "Guardar"
+        When I follow redirect
+        Then the response status should be 200
+        Then I see a text "Propiedad actualizada"
+
+    Scenario: As a manager, I can't edit a property of my account that I don't manage
+        Given account "MyCompany" with id "mycompany" exists
+        Given user "ana@dediez.software" with role "ROLE_USER" with id "ana" of account "mycompany" exists
+        Given property "Hotel" with id "111" of account "mycompany" exists
+        Given property "Rural" with id "222" of account "mycompany" exists
+        Given property "111" is managed by user "ana"
+        When I am logged as "ana@dediez.software"
+        When I go to "/es/properties/edit/222"
+        Then the response status should be 403

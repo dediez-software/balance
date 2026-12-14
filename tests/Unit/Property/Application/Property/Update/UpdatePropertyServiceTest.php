@@ -13,8 +13,10 @@ use App\Property\Domain\Model\Property\PropertyId;
 use App\Property\Domain\Model\Property\PropertyUpdated;
 use App\Property\Infrastructure\Persistence\InMemory\Repository\InMemoryCompanyRepository;
 use App\Property\Infrastructure\Persistence\InMemory\Repository\InMemoryPropertyRepository;
+use App\Security\Application\UnauthorizedActionException;
 use App\Security\Domain\Model\Account\AccountId;
 use App\Security\Domain\Model\User\Role;
+use App\Security\Domain\Model\User\UserId;
 use App\Shared\Domain\Event\DomainEventPublisher;
 use App\Tests\Unit\Property\Domain\Model\Company\CompanyMother;
 use App\Tests\Unit\Property\Domain\Model\Company\CompanyRepositoryMother;
@@ -138,6 +140,51 @@ class UpdatePropertyServiceTest extends TestCase
         $this->assertTrue($propertyPersisted->companyId()->equals($company->id()));
         $this->assertSame(25, $propertyPersisted->numberOfEmployees());
         $this->assertSame(300, $propertyPersisted->dailyClients());
+    }
+
+    public function testManagerCanEditKeepingTheAccount(): void
+    {
+        $repository = PropertyRepositoryMother::inMemory();
+
+        $property = PropertyMother::managedBy('Hotel', 'account-a', 'hotel', new UserId('ana'));
+        $repository->add($property);
+
+        $this->createSUT($repository)(
+            new UpdatePropertyRequest(propertyId: $property->id(), name: 'Hotel renamed', accountId: new AccountId('account-a')),
+            UserMother::from(new UserId('ana'), 'ana', Role::User, new AccountId('account-a')),
+        );
+
+        $this->assertSame('Hotel renamed', $property->name());
+        $this->assertTrue($property->isManagedBy(new UserId('ana')));
+    }
+
+    /** @dataProvider otherAccounts */
+    public function testManagerCannotChangeTheAccount(?AccountId $accountId): void
+    {
+        $repository = PropertyRepositoryMother::inMemory();
+
+        $property = PropertyMother::managedBy('Hotel', 'account-a', 'hotel', new UserId('ana'));
+        $repository->add($property);
+
+        try {
+            $this->createSUT($repository)(
+                new UpdatePropertyRequest(propertyId: $property->id(), name: 'Hotel renamed', accountId: $accountId),
+                UserMother::from(new UserId('ana'), 'ana', Role::User, new AccountId('account-a')),
+            );
+            $this->fail('UnauthorizedActionException expected');
+        } catch (UnauthorizedActionException) {
+        }
+
+        $this->assertSame('Hotel', $property->name());
+        $this->assertEquals(new AccountId('account-a'), $property->accountId());
+        $this->assertTrue($property->isManagedBy(new UserId('ana')));
+    }
+
+    /** @return iterable<string, array{?AccountId}> */
+    public static function otherAccounts(): iterable
+    {
+        yield 'another account' => [new AccountId('account-b')];
+        yield 'no account' => [null];
     }
 
     public function testIsHandle(): void

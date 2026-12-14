@@ -7,11 +7,14 @@ namespace App\Property\Domain\Model\Property;
 use App\Property\Domain\Model\Country\CountryId;
 use App\Property\Domain\Model\Destination\DestinationId;
 use App\Security\Domain\Model\Account\AccountId;
+use App\Security\Domain\Model\User\UserId;
 use App\Shared\Domain\Model\Filter;
 
 class PropertyFilter
 {
     use Filter;
+
+    public ?UserId $managerId = null;
 
     public function __construct(
         public ?string $name = null,
@@ -19,7 +22,9 @@ class PropertyFilter
         public ?CountryId $countryId = null,
         public ?AccountId $accountId = null,
         int $limit = 10,
+        ?UserId $managerId = null,
     ) {
         $this->limit = $limit;
+        $this->managerId = $managerId;
     }
 }

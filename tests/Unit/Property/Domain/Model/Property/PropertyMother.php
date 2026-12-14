@@ -10,6 +10,7 @@ use App\Property\Domain\Model\Property\Property;
 use App\Property\Domain\Model\Property\PropertyId;
 use App\Property\Domain\Model\Property\PropertyInfo;
 use App\Security\Domain\Model\Account\AccountId;
+use App\Security\Domain\Model\User\UserId;
 
 class PropertyMother
 {
@@ -92,6 +93,17 @@ class PropertyMother
     {
         $property = new Property(id: $propertyId);
         $property->register(name: $name, accountId: null, companyId: $companyId);
+
+        return $property;
+    }
+
+    public static function managedBy(string $name, string $accountId, string $id, UserId ...$managerIds): Property
+    {
+        $property = self::fromNameAndAccountAndId($name, $accountId, $id);
+
+        foreach ($managerIds as $managerId) {
+            $property->assignManager($managerId);
+        }
 
         return $property;
     }

@@ -22,9 +22,12 @@ class ListPropertiesService
             accountId: $request->accountId,
         ), Action::List, $user);
 
-        $properties = $this->repository->findByFilter($request);
+        $filter = clone $request;
+        $filter->managerId = $this->authorizer->restrictedManagerId($user) ?? $request->managerId;
 
-        $totalResults = $this->repository->totalResultsByFilter($request);
+        $properties = $this->repository->findByFilter($filter);
+
+        $totalResults = $this->repository->totalResultsByFilter($filter);
 
         return new ListPropertiesResponse($properties, $totalResults);
     }

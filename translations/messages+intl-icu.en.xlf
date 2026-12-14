@@ -4145,6 +4145,50 @@
         <source>Volver al documento</source>
         <target>Back to the document</target>
       </trans-unit>
+      <trans-unit id="JvS3BSL" resname="Asignar gestor">
+        <source>Asignar gestor</source>
+        <target>Assign manager</target>
+      </trans-unit>
+      <trans-unit id="p5sG1H9" resname="Se ha asignado el gestor a la propiedad {id}">
+        <source>Se ha asignado el gestor a la propiedad {id}</source>
+        <target>The manager has been assigned to property {id}</target>
+      </trans-unit>
+      <trans-unit id="AXoWn5W" resname="No se ha podido asignar el gestor a la propiedad {id}">
+        <source>No se ha podido asignar el gestor a la propiedad {id}</source>
+        <target>The manager could not be assigned to property {id}</target>
+      </trans-unit>
+      <trans-unit id="she5Ow4" resname="Gestor">
+        <source>Gestor</source>
+        <target>Manager</target>
+      </trans-unit>
+      <trans-unit id="BjvdtYl" resname="Gestores">
+        <source>Gestores</source>
+        <target>Managers</target>
+      </trans-unit>
+      <trans-unit id="iHVo9PE" resname="Ahora gestionas la propiedad {property}">
+        <source>Ahora gestionas la propiedad {property}</source>
+        <target>You now manage the property {property}</target>
+      </trans-unit>
+      <trans-unit id="vUucv7r" resname="Te han asignado la gestión de la propiedad {property}. Ya puedes ver y editar sus datos.">
+        <source>Te han asignado la gestión de la propiedad {property}. Ya puedes ver y editar sus datos.</source>
+        <target>You have been assigned to manage the property {property}. You can now view and edit its details.</target>
+      </trans-unit>
+      <trans-unit id="AXJlXnI" resname="Ver la propiedad">
+        <source>Ver la propiedad</source>
+        <target>View property</target>
+      </trans-unit>
+      <trans-unit id="izcYe8U" resname="No hay usuarios en la cuenta que puedan ser gestores">
+        <source>No hay usuarios en la cuenta que puedan ser gestores</source>
+        <target>There are no users in the account who can be managers</target>
+      </trans-unit>
+      <trans-unit id="A.bmBF0" resname="{actor} ha retirado a {manager} como gestor de la propiedad {property}">
+        <source>{actor} ha retirado a {manager} como gestor de la propiedad {property}</source>
+        <target>{actor} has removed {manager} as manager of the property {property}</target>
+      </trans-unit>
+      <trans-unit id="EFCIN0i" resname="{actor} ha asignado a {manager} como gestor de la propiedad {property}">
+        <source>{actor} ha asignado a {manager} como gestor de la propiedad {property}</source>
+        <target>{actor} has assigned {manager} as manager of the property {property}</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

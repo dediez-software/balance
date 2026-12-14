@@ -23,6 +23,16 @@
         <field name="removed" type="boolean" nullable="true" />
         <field name="registeredAt" type="datetime_immutable" column="registered_at" nullable="false" />
         <field name="removedAt" type="datetime_immutable" column="removed_at" nullable="true" />
+
+        <one-to-many field="managers" target-entity="App\Property\Domain\Model\Property\PropertyManager" mapped-by="property" orphan-removal="true">
+            <cascade>
+                <cascade-persist/>
+                <cascade-remove/>
+            </cascade>
+            <order-by>
+                <order-by-field name="id" direction="ASC"/>
+            </order-by>
+        </one-to-many>
     </entity>
 
 </doctrine-mapping>

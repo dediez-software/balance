@@ -6,15 +6,19 @@ namespace App\Property\Domain\Model\Property;
 
 use App\Property\Domain\Model\Company\CompanyId;
 use App\Security\Domain\Model\Account\AccountId;
+use App\Security\Domain\Model\User\UserId;
 use App\Shared\Domain\Event\DomainEvent;
 use App\Shared\Domain\Model\AggregateRoot;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 
 class Property implements \Stringable
 {
     use AggregateRoot;
 
     /**
-     * @param array<DomainEvent> $events
+     * @param array<DomainEvent>               $events
+     * @param Collection<int, PropertyManager> $managers
      */
     public function __construct(
         private PropertyId $id,
@@ -29,6 +33,7 @@ class Property implements \Stringable
         private ?\DateTimeImmutable $removedAt = null,
         private ?int $numberOfEmployees = null,
         private ?int $dailyClients = null,
+        private Collection $managers = new ArrayCollection(),
     ) {
         $this->events = $events;
     }
@@ -81,6 +86,22 @@ class Property implements \Stringable
         return $this->dailyClients;
     }
 
+    /** @return list<UserId> */
+    public function managerIds(): array
+    {
+        return array_values(array_map(
+            static fn(PropertyManager $manager): UserId => $manager->userId(),
+            $this->managers->toArray(),
+        ));
+    }
+
+    public function isManagedBy(UserId $userId): bool
+    {
+        return $this->managers->exists(
+            static fn(int $key, PropertyManager $manager): bool => $manager->userId()->equals($userId),
+        );
+    }
+
     public function isRemoved(): bool
     {
         return $this->removed ?? false;
@@ -114,6 +135,10 @@ class Property implements \Stringable
 
     public function update(string $name, ?AccountId $accountId, ?PropertyInfo $info = null, ?ExternalId $externalId = null, ?CompanyId $companyId = null, ?int $numberOfEmployees = null, ?int $dailyClients = null): void
     {
+        if ($this->isAccountChangedTo($accountId)) {
+            $this->unassignAllManagers();
+        }
+
         $this->recordApplyAndPublish(
             new PropertyUpdated(
                 propertyId: $this->id(),
@@ -146,11 +171,57 @@ class Property implements \Stringable
             return;
         }
 
+        $this->unassignAllManagers();
+
         $this->recordApplyAndPublish(
             new PropertyAccountReleased(
                 propertyId: $this->id(),
             ),
         );
+    }
+
+    public function assignManager(UserId $userId): void
+    {
+        if ($this->isManagedBy($userId)) {
+            return;
+        }
+
+        $this->recordApplyAndPublish(
+            new PropertyManagerAssigned(
+                propertyId: $this->id(),
+                userId: $userId,
+            ),
+        );
+    }
+
+    public function unassignManager(UserId $userId): void
+    {
+        if (!$this->isManagedBy($userId)) {
+            return;
+        }
+
+        $this->recordApplyAndPublish(
+            new PropertyManagerUnassigned(
+                propertyId: $this->id(),
+                userId: $userId,
+            ),
+        );
+    }
+
+    private function unassignAllManagers(): void
+    {
+        foreach ($this->managerIds() as $managerId) {
+            $this->unassignManager($managerId);
+        }
+    }
+
+    private function isAccountChangedTo(?AccountId $accountId): bool
+    {
+        if (!$accountId instanceof AccountId || !$this->accountId instanceof AccountId) {
+            return $accountId !== $this->accountId;
+        }
+
+        return !$accountId->equals($this->accountId);
     }
 
     public function remove(): void
@@ -215,6 +286,20 @@ class Property implements \Stringable
     {
         $this->accountId = null;
         $this->companyId = null;
+    }
+
+    public function applyPropertyManagerAssigned(PropertyManagerAssigned $event): void
+    {
+        $this->managers->add(new PropertyManager($this, $event->userId(), $event->occurredOn()));
+    }
+
+    public function applyPropertyManagerUnassigned(PropertyManagerUnassigned $event): void
+    {
+        foreach ($this->managers->toArray() as $manager) {
+            if ($manager->userId()->equals($event->userId())) {
+                $this->managers->removeElement($manager);
+            }
+        }
     }
 
     public function applyPropertyRemoved(PropertyRemoved $event): void

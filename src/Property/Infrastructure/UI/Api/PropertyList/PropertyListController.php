@@ -23,7 +23,7 @@ use Symfony\Component\Routing\Attribute\Route;
 
 #[Route('/properties', name: 'api_properties_list', methods: ['GET'])]
 #[Areas(['admin'])]
-#[OA\Get(description: 'Return properties belonging to the authenticated user\'s account', summary: 'List Properties', tags: ['Property'])]
+#[OA\Get(description: 'Return properties belonging to the authenticated user\'s account. A user without the owner or admin role only receives the properties they manage, or an empty list if they manage none.', summary: 'List Properties', tags: ['Property'])]
 #[OA\Parameter(name: 'account_id', in: 'query', required: false, schema: new OA\Schema(type: 'string'), description: 'Filter by account (admin only)')]
 #[OA\Response(
     response: 200,

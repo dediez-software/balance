@@ -224,6 +224,17 @@ final class WebContext implements Context
         $this->submitForm($data, $text, ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']);
     }
 
+    #[When('I submit a form with the forged field :name with values :values')]
+    public function iSubmitAFormWithTheForgedField(string $name, string $values): void
+    {
+        $form = $this->client->getCrawler()->selectButton('Guardar')->form();
+
+        $data = $form->getPhpValues();
+        $data[$form->getNode()->getAttribute('name')][$name] = explode(',', $values);
+
+        $this->client->request($form->getMethod(), $form->getUri(), $data);
+    }
+
     /** @param array<string, string> $serverParameters */
     private function submitForm(string $data, string $text, array $serverParameters = []): void
     {
@@ -245,7 +256,7 @@ final class WebContext implements Context
             $key = '[' == $name[0] ? sprintf('%s%s', $formName, $name) : sprintf('%s[%s]', $formName, $name);
 
             if ('' !== $value && '[' == $value[0]) {
-                $value = explode(',', substr($value, 1, -1));
+                $value = '[]' === $value ? [] : explode(',', substr($value, 1, -1));
             }
 
             $compoundField = $formData[$key];
@@ -430,6 +441,12 @@ final class WebContext implements Context
         $field = $crawler->filter(sprintf('[name*="%s"]', $name));
 
         Assert::assertGreaterThan(0, $field->count(), sprintf('Form field "%s" not found in the page', $name));
+    }
+
+    #[Then('I do not see a form field :name')]
+    public function iDoNotSeeAFormField(string $name): void
+    {
+        Assert::assertCount(0, $this->client->getCrawler()->filter(sprintf('[name*="%s"]', $name)));
     }
 
     #[Then('I see a form field :name with value :value')]

@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Shared\Infrastructure\UI\Web\Navigation;
 
 use App\Security\Domain\Model\User\Role;
+use App\Security\Domain\Model\User\User;
 use App\Shared\Infrastructure\UI\Web\Navigation\AccountNodeProvider;
 use App\Shared\Infrastructure\UI\Web\Navigation\Node;
 use App\Shared\Infrastructure\UI\Web\Navigation\NodeLister;
+use App\Shared\Infrastructure\UI\Web\Navigation\UserNodeProvider;
 use App\Tests\Unit\Security\Domain\Model\User\UserMother;
 use App\Tests\Unit\Security\Infrastructure\Symfony\Security\FakeSecurity;
 use PHPUnit\Framework\TestCase;
@@ -263,6 +265,35 @@ class NodeListerTest extends TestCase
         $this->assertSame($this->findNodeByLabel($result, 'Propiedades'), $result[0]);
     }
 
+    public function testUsersReceiveTheirNodesAfterTheProviderOnesAndBeforeTheLibrary(): void
+    {
+        $sut = $this->createSUT(
+            FakeSecurity::fromRole(Role::User),
+            accountNodeProvider: $this->accountNodeProvider([$this->group('Rating ESG', '/es/assessments/templates/t1')]),
+            userNodeProvider: $this->userNodeProvider(),
+        );
+
+        $this->assertSame(['Rating ESG', 'Propiedades de sesión', 'Biblioteca'], array_slice($this->labels($sut->nodes()), 0, 3));
+    }
+
+    public function testNodesForPassesTheGivenUserToTheUserNodeProvider(): void
+    {
+        $sut = $this->createSUT($this->denyAll(), userNodeProvider: $this->userNodeProvider());
+
+        $this->assertSame('Propiedades de ana', $this->labels($sut->nodesFor(UserMother::fromUsernameAndRole('ana', Role::User)))[0]);
+        $this->assertSame('Propiedades de sesión', $this->labels($sut->nodes())[0]);
+    }
+
+    public function testAdminsAndOwnersDoNotReceiveUserNodes(): void
+    {
+        foreach ([Role::Admin, Role::Owner] as $role) {
+            $labels = $this->labels($this->createSUT(FakeSecurity::fromRole($role), userNodeProvider: $this->userNodeProvider())->nodes());
+
+            $this->assertNotContains('Propiedades de sesión', $labels, $role->value);
+            $this->assertCount(1, array_keys($labels, 'Propiedades', true), $role->value);
+        }
+    }
+
     public function testPreselectedItemRemainsSelectedWhenCurrentPathDoesNotMatch(): void
     {
         $sut = $this->createSUT(
@@ -436,6 +467,19 @@ class NodeListerTest extends TestCase
         };
     }
 
+    private function userNodeProvider(): UserNodeProvider
+    {
+        return new class implements UserNodeProvider {
+            public function nodes(?User $user = null): array
+            {
+                return [new Node(
+                    label: 'Propiedades de ' . ($user?->username() ?? 'sesión'),
+                    icon: 'solar:buildings-2-line-duotone',
+                )];
+            }
+        };
+    }
+
     /**
      * @param array<string, string> $routes
      */
@@ -447,6 +491,7 @@ class NodeListerTest extends TestCase
         ?AccountNodeProvider $accountNodeProvider = null,
         bool $propertiesEnabled = true,
         bool $humanResourcesEnabled = true,
+        ?UserNodeProvider $userNodeProvider = null,
     ): NodeLister {
         $router = $this->createMock(RouterInterface::class);
 
@@ -466,6 +511,7 @@ class NodeListerTest extends TestCase
             propertiesEnabled: $propertiesEnabled,
             humanResourcesEnabled: $humanResourcesEnabled,
             roleHierarchy: self::roleHierarchy(),
+            userNodeProvider: $userNodeProvider,
         );
     }
 
