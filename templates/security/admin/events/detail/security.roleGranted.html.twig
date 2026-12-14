@@ -1,4 +1,4 @@
 {% trans with {
     '{user}': event.userId | user_name,
-    '{role}': event.role.value | trans({}, 'roles')
+    '{role}': event.role.value | trans({}, 'roles') | e
 } %}Concedido permiso "{role}" al usuario {user}{% endtrans %}

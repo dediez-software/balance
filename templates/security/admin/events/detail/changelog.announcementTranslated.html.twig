@@ -1,4 +1,4 @@
 {% trans with {
-    '{title}': event.title,
-    '{locale}': event.locale.value | locale_name
+    '{title}': event.title | e,
+    '{locale}': event.locale.value | locale_name | e
 } %}Traducida la novedad {title} al idioma {locale}{% endtrans %}

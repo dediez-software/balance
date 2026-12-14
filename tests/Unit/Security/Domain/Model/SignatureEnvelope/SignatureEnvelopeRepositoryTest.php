@@ -44,6 +44,10 @@ abstract class SignatureEnvelopeRepositoryTest extends KernelTestCase
             array_map(static fn($evidence): EnvelopeEvidenceType => $evidence->type(), $recovered->evidences()),
         );
         $this->assertSame([1 => true], $recovered->verifySeals(SignatureEnvelopeMother::APP_SECRET));
+        $this->assertSame(SignatureEnvelopeMother::acceptanceText()->text(), $recovered->signerAt(1)?->acceptanceText());
+        $this->assertSame(SignatureEnvelopeMother::acceptanceText()->locale(), $recovered->signerAt(1)->acceptanceLocale());
+        $this->assertNull($recovered->signerAt(2)?->acceptanceText());
+        $this->assertNull($recovered->signerAt(2)?->acceptanceLocale());
     }
 
     public function testFindByTokenOfTheSecondTurn(): void

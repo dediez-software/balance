@@ -1,5 +1,5 @@
 {% trans with {
-    '{type}': event.type,
-    '{format}': event.format.value,
+    '{type}': event.type | e,
+    '{format}': event.format.value | e,
     '{registeredBy}': event.registeredBy ? (event.registeredBy | user_name) : ('sistema' | trans)
 } %}Registrada exportación de tipo {type} en formato {format} por {registeredBy}{% endtrans %}

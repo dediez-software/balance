@@ -9,8 +9,6 @@ use App\Assistant\Domain\Model\ActionPlan\ActionPlanFilter;
 use App\Assistant\Domain\Model\ActionPlan\ActionPlanId;
 use App\Assistant\Domain\Model\ActionPlan\ActionPlanRepository;
 use App\Assistant\Domain\Model\ActionPlan\ActionPlanStatus;
-use App\Assistant\Domain\Model\AssistantUsage;
-use App\Assistant\Domain\Model\AssistantUsageRowBuilder;
 use App\Assistant\Domain\Model\Conversation\ConversationId;
 use App\Security\Domain\Model\User\UserId;
 use Symfony\Component\DependencyInjection\Attribute\When;
@@ -59,35 +57,6 @@ class InMemoryActionPlanRepository implements ActionPlanRepository
     public function totalResultsByFilter(ActionPlanFilter $filter): int
     {
         return count(array_filter($this->plans, fn(ActionPlan $plan): bool => $this->matches($plan, $filter)));
-    }
-
-    public function costOfUserSince(UserId $userId, \DateTimeImmutable $since): string
-    {
-        $cost = 0.0;
-
-        foreach ($this->plans as $plan) {
-            if ($plan->isOf($userId) && ($plan->finishedAt() ?? $plan->startedAt() ?? $plan->proposedAt()) >= $since) {
-                $cost += (float) $plan->usage()->costUsd();
-            }
-        }
-
-        return AssistantUsage::formatCost($cost);
-    }
-
-    public function usageRowsBetween(?\DateTimeImmutable $from, ?\DateTimeImmutable $to): array
-    {
-        $builder = new AssistantUsageRowBuilder();
-
-        foreach ($this->plans as $plan) {
-            if (($from instanceof \DateTimeImmutable && $plan->proposedAt() < $from) || ($to instanceof \DateTimeImmutable && $plan->proposedAt() >= $to)) {
-                continue;
-            }
-
-            $usage = $plan->usage();
-            $builder->add($plan->proposedAt(), $plan->userId(), $usage->model(), $usage->inputTokens(), $usage->outputTokens(), $usage->costUsd());
-        }
-
-        return $builder->rows();
     }
 
     public function clear(): void

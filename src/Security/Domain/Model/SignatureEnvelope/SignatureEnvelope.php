@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Security\Domain\Model\SignatureEnvelope;
 
 use App\Security\Domain\Model\Account\AccountId;
+use App\Security\Domain\Model\SignatureRequest\AcceptanceText;
 use App\Security\Domain\Model\SignatureRequest\DocumentReference;
 use App\Security\Domain\Model\SignatureRequest\NotificationChannel;
 use App\Security\Domain\Model\SignatureRequest\OtpChallenge;
@@ -410,7 +411,7 @@ class SignatureEnvelope implements \Stringable
     public function sign(
         string $tokenHash,
         SigningContext $context,
-        ?string $acceptanceTextSha256,
+        AcceptanceText $acceptanceText,
         \DateTimeImmutable $signedAt,
         #[\SensitiveParameter]
         string $appSecret,
@@ -432,7 +433,7 @@ class SignatureEnvelope implements \Stringable
             ip: '' !== $context->ip() ? $context->ip() : null,
             userAgent: '' !== $context->userAgent() ? $context->userAgent() : null,
             acceptLanguage: '' !== $context->acceptLanguage() ? $context->acceptLanguage() : null,
-            acceptanceTextSha256: $acceptanceTextSha256,
+            acceptanceTextSha256: $acceptanceText->sha256(),
             previousSeal: $this->previousSeal($signer->position()),
         );
 
@@ -445,7 +446,9 @@ class SignatureEnvelope implements \Stringable
                 ip: $context->ip(),
                 userAgent: $context->userAgent(),
                 acceptLanguage: $context->acceptLanguage(),
-                acceptanceTextSha256: $acceptanceTextSha256,
+                acceptanceTextSha256: $acceptanceText->sha256(),
+                acceptanceText: $acceptanceText->text(),
+                acceptanceLocale: $acceptanceText->locale(),
                 seal: Seal::of($payload, $appSecret)->value(),
             ),
         );
@@ -633,6 +636,8 @@ class SignatureEnvelope implements \Stringable
             $event->signedAt(),
             $event->signingContext(),
             $event->acceptanceTextSha256(),
+            $event->acceptanceText(),
+            $event->acceptanceLocale(),
             $event->seal(),
         );
         $this->status = SignatureEnvelopeStatus::PartiallySigned;

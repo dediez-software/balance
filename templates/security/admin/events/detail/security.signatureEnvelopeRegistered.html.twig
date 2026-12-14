@@ -1,5 +1,5 @@
 {% trans with {
-    '{id}': event.payload.signatureEnvelopeId,
-    '{document}': event.payload.documentFilename,
-    '{count}': event.payload.signersCount
+    '{id}': event.payload.signatureEnvelopeId | e,
+    '{document}': event.payload.documentFilename | e,
+    '{count}': event.payload.signersCount | e
 } %}Solicitud de firma {id} registrada para el documento {document} con {count} firmantes{% endtrans %}

@@ -34,6 +34,7 @@ doctrine:
             assistant_message_attachment_id: App\Assistant\Infrastructure\Persistence\Doctrine\Type\MessageAttachmentIdType
             assistant_action_plan_id: App\Assistant\Infrastructure\Persistence\Doctrine\Type\ActionPlanIdType
             assistant_plan_step_id: App\Assistant\Infrastructure\Persistence\Doctrine\Type\PlanStepIdType
+            assistant_usage_entry_id: App\Assistant\Infrastructure\Persistence\Doctrine\Type\UsageEntryIdType
 
     orm:
         auto_generate_proxy_classes: true

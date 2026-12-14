@@ -17,6 +17,7 @@ use Symfony\Component\HttpKernel\Profiler\Profile;
 use Symfony\Component\Routing\Exception\MethodNotAllowedException;
 use Symfony\Component\Routing\Exception\ResourceNotFoundException;
 use Symfony\Component\Routing\RouterInterface;
+use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 
 final class AcceptanceClient
 {
@@ -165,6 +166,31 @@ final class AcceptanceClient
         $session->save();
 
         $this->client->getCookieJar()->set(new Cookie($session->getName(), $session->getId()));
+    }
+
+    public function csrfToken(string $tokenId): string
+    {
+        $session = $this->client->getSession();
+
+        if (null === $session) {
+            throw new \LogicException('The test client has no session.');
+        }
+
+        $request = new Request();
+        $request->setSession($session);
+
+        $requestStack = $this->getContainer()->get('request_stack');
+        $requestStack->push($request);
+
+        try {
+            $token = $this->getContainer()->get(CsrfTokenManagerInterface::class)->getToken($tokenId)->getValue();
+        } finally {
+            $requestStack->pop();
+        }
+
+        $session->save();
+
+        return $token;
     }
 
     public function setCookie(string $name, string $value): void

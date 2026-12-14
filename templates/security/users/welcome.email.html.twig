@@ -1,17 +1,17 @@
 <h3>
     {% trans with {
-        '{user}': username
+        '{user}': username | e
     } -%}Bienvenido {user}{%- endtrans -%}
 </h3>
 <p>
     {% if account is not empty %}
         {% trans with {
-            '{user}': username,
-            '{account}': account | account_name
+            '{user}': username | e,
+            '{account}': account | account_name | e
         } -%}Se ha dado de alta un usuario con el email {user} en la cuenta {account}.{%- endtrans %}
     {% else %}
         {% trans with {
-            '{user}': username,
+            '{user}': username | e,
         } -%}Se ha dado de alta un usuario con el email {user} sin cuenta asignada.{%- endtrans %}
     {% endif %}
 </p>

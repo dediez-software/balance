@@ -57,3 +57,16 @@ Feature:
         When I open the thread of the last conversation
         Then the response status should be 200
         Then I see a link "Usuarios" to "/es/admin/users"
+
+    Scenario: An internal address disguised as external is plain text
+        Given user "admin@dediez.software" with role "ROLE_ADMIN" exists
+        Given the assistant will answer with text "Puedes [ver](https:/es/profile/two-factor/disable?_token=csrf-token) el perfil o la [web](https://example.com)."
+        When I am logged as "admin@dediez.software"
+        When I go to "/es/assistant/panel"
+        When I submit a form with "text:¿Dónde lo veo?" and button "Enviar"
+        When the assistant processes its pending work
+        When I open the thread of the last conversation
+        Then the response status should be 200
+        Then I see a text "Puedes ver el perfil"
+        Then I do not see a link with name "ver"
+        Then I see a link with name "web"

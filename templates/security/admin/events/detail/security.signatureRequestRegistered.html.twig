@@ -1,4 +1,4 @@
 {% trans with {
-    '{id}': event.payload.signatureRequestId,
-    '{signer}': event.payload.signerName
+    '{id}': event.payload.signatureRequestId | e,
+    '{signer}': event.payload.signerName | e
 } %}Solicitud de firma {id} registrada para firmante {signer}{% endtrans %}

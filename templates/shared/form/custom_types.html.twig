@@ -159,7 +159,7 @@
 
                 {% if visibility is not null and visibility.isAccessibleOutsideAccount %}
                     <div class="dropzone__hint text-muted">
-                        {% trans with {'{visibility}': visibility.value | trans({}, 'mediaVisibility')} %}Los archivos de este campo son accesibles para: {visibility}{% endtrans %}
+                        {% trans with {'{visibility}': visibility.value | trans({}, 'mediaVisibility') | e} %}Los archivos de este campo son accesibles para: {visibility}{% endtrans %}
                     </div>
                 {% endif %}
             </div>

@@ -6,6 +6,7 @@ namespace App\Security\Domain\Model\SignatureEnvelope;
 
 use App\Security\Domain\Model\SignatureRequest\OtpChallenge;
 use App\Security\Domain\Model\SignatureRequest\Signer;
+use App\Shared\Domain\Model\Locale\Locale;
 
 class EnvelopeSigner
 {
@@ -26,6 +27,8 @@ class EnvelopeSigner
         private ?string $seal = null,
         private ?string $timestampSha256 = null,
         private ?string $downloadTokenHash = null,
+        private ?string $acceptanceText = null,
+        private ?Locale $acceptanceLocale = null,
         private ?int $id = null,
     ) {}
 
@@ -127,6 +130,16 @@ class EnvelopeSigner
         return $this->acceptanceTextSha256;
     }
 
+    public function acceptanceText(): ?string
+    {
+        return $this->acceptanceText;
+    }
+
+    public function acceptanceLocale(): ?Locale
+    {
+        return $this->acceptanceLocale;
+    }
+
     public function seal(): ?string
     {
         return $this->seal;
@@ -224,7 +237,7 @@ class EnvelopeSigner
         $this->otpChallenge = $this->otpChallenge?->withVerified($at);
     }
 
-    public function sign(\DateTimeImmutable $at, SigningContext $context, ?string $acceptanceTextSha256, string $seal): void
+    public function sign(\DateTimeImmutable $at, SigningContext $context, ?string $acceptanceTextSha256, ?string $acceptanceText, ?Locale $acceptanceLocale, string $seal): void
     {
         $this->status = EnvelopeSignerStatus::Signed;
         $this->signedAt = $at;
@@ -232,6 +245,8 @@ class EnvelopeSigner
         $this->signedUserAgent = '' !== $context->userAgent() ? $context->userAgent() : null;
         $this->signedAcceptLanguage = '' !== $context->acceptLanguage() ? $context->acceptLanguage() : null;
         $this->acceptanceTextSha256 = $acceptanceTextSha256;
+        $this->acceptanceText = $acceptanceText;
+        $this->acceptanceLocale = $acceptanceLocale;
         $this->seal = $seal;
     }
 

@@ -7,6 +7,7 @@ namespace App\Security\Domain\Model\SignatureEnvelope;
 use App\Security\Domain\DomainEvent;
 use App\Shared\Domain\Event\DomainEventId;
 use App\Shared\Domain\Model\AggregateRootId;
+use App\Shared\Domain\Model\Locale\Locale;
 
 final class SignatureEnvelopeSignerSigned extends DomainEvent
 {
@@ -21,6 +22,8 @@ final class SignatureEnvelopeSignerSigned extends DomainEvent
         private string $userAgent,
         private string $acceptLanguage,
         private ?string $acceptanceTextSha256,
+        private ?string $acceptanceText,
+        private ?Locale $acceptanceLocale,
         private string $seal,
         ?DomainEventId $id = null,
         ?\DateTimeImmutable $occurredOn = null,
@@ -68,6 +71,16 @@ final class SignatureEnvelopeSignerSigned extends DomainEvent
         return $this->acceptanceTextSha256;
     }
 
+    public function acceptanceText(): ?string
+    {
+        return $this->acceptanceText;
+    }
+
+    public function acceptanceLocale(): ?Locale
+    {
+        return $this->acceptanceLocale;
+    }
+
     public function seal(): string
     {
         return $this->seal;
@@ -94,6 +107,8 @@ final class SignatureEnvelopeSignerSigned extends DomainEvent
             'userAgent' => $this->userAgent,
             'acceptLanguage' => $this->acceptLanguage,
             'acceptanceTextSha256' => $this->acceptanceTextSha256,
+            'acceptanceText' => $this->acceptanceText,
+            'acceptanceLocale' => $this->acceptanceLocale?->value,
             'seal' => $this->seal,
         ];
     }
@@ -112,6 +127,8 @@ final class SignatureEnvelopeSignerSigned extends DomainEvent
             userAgent: $payload['userAgent'] ?? '',
             acceptLanguage: $payload['acceptLanguage'] ?? '',
             acceptanceTextSha256: $payload['acceptanceTextSha256'] ?? null,
+            acceptanceText: $payload['acceptanceText'] ?? null,
+            acceptanceLocale: Locale::tryFrom($payload['acceptanceLocale'] ?? ''),
             seal: $payload['seal'] ?? '',
             id: $id,
             occurredOn: $occurredOn,

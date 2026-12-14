@@ -173,6 +173,28 @@ class SignatureEnvelopeTest extends TestCase
         $this->assertSame(SignatureEnvelopeStatus::Signed, $envelope->status());
     }
 
+    public function testSigningKeepsTheAcceptedText(): void
+    {
+        $envelope = SignatureEnvelopeMother::withFirstSigned(1);
+        $signer = $envelope->signerAt(1);
+
+        $this->assertSame(SignatureEnvelopeMother::acceptanceText()->text(), $signer?->acceptanceText());
+        $this->assertSame(Locale::Spanish, $signer->acceptanceLocale());
+        $this->assertSame(SignatureEnvelopeMother::acceptanceText()->sha256(), $signer->acceptanceTextSha256());
+    }
+
+    public function testASignaturePreviousToTheAcceptedTextKeepsItsSealValid(): void
+    {
+        $envelope = SignatureEnvelopeMother::withFirstSignedWithoutAcceptanceText();
+        $signer = $envelope->signerAt(1);
+
+        $this->assertTrue($signer?->isSigned());
+        $this->assertNull($signer->acceptanceText());
+        $this->assertNull($signer->acceptanceLocale());
+        $this->assertNotNull($signer->acceptanceTextSha256());
+        $this->assertSame([1 => true], $envelope->verifySeals(self::SECRET));
+    }
+
     public function testTokenOfWaitingTurnIsInvalid(): void
     {
         $envelope = SignatureEnvelopeMother::registered(2);
@@ -191,7 +213,7 @@ class SignatureEnvelopeTest extends TestCase
 
         $this->expectException(SignerAlreadySignedException::class);
 
-        $envelope->sign($firstTokenHash, SignatureEnvelopeMother::context(), null, new \DateTimeImmutable(), self::SECRET, Token::generate(self::SECRET));
+        $envelope->sign($firstTokenHash, SignatureEnvelopeMother::context(), SignatureEnvelopeMother::acceptanceText(), new \DateTimeImmutable(), self::SECRET, Token::generate(self::SECRET));
     }
 
     public function testSigningACancelledEnvelopeThrows(): void
@@ -220,7 +242,7 @@ class SignatureEnvelopeTest extends TestCase
 
         $this->expectException(\LogicException::class);
 
-        $envelope->sign($this->currentTokenHash($envelope), SignatureEnvelopeMother::context(), null, new \DateTimeImmutable(), self::SECRET);
+        $envelope->sign($this->currentTokenHash($envelope), SignatureEnvelopeMother::context(), SignatureEnvelopeMother::acceptanceText(), new \DateTimeImmutable(), self::SECRET);
     }
 
     public function testCompleteWithoutAllSignaturesThrows(): void

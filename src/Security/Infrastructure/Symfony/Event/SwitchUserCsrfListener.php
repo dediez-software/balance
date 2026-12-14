@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Security\Infrastructure\Symfony\Event;
 
+use App\Shared\Infrastructure\UI\Web\FetchDestination;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -40,6 +41,10 @@ class SwitchUserCsrfListener
 
         if (null === $username || '' === $username || self::EXIT_VALUE === $username) {
             return;
+        }
+
+        if (FetchDestination::isSubresource($request)) {
+            throw new AccessDeniedHttpException('Invalid CSRF token.');
         }
 
         $token = $request->query->getString(self::TOKEN_PARAMETER, $request->request->getString(self::TOKEN_PARAMETER));

@@ -12,3 +12,11 @@ Feature:
         When I am logged as "user@dediez.software"
         When I go to "/es/logout"
         Then the response status should be 403
+
+    Scenario: A forged link does not log out the user
+        Given user "user@dediez.software" with role "ROLE_USER" exists
+        When I am logged as "user@dediez.software"
+        When I follow the forged link "/es/logout?_csrf_token=csrf-token"
+        Then the response status should be 403
+        When I go to "/es/profile"
+        Then the response status should be 200

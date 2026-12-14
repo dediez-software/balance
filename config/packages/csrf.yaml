@@ -1,4 +1,4 @@
-# Enable stateless CSRF protection for forms and logins/logouts
+# Enable stateless CSRF protection for forms and logins
 framework:
     form:
         csrf_protection:
@@ -8,22 +8,9 @@ framework:
         stateless_token_ids:
             - submit
             - authenticate
-            - logout
-            - remove
-            - unpublish
-            - mark_as_read
-            - mark_as_unread
             - two-factor
-            - two-factor-cancel
-            - two-factor-disable
-            - two-factor-email
-            - two-factor-totp
-            - two-factor-reset
             - execute-plan
             - discard-plan
             - stop-assistant
             - rename-conversation
             - remove-conversation
-            - revoke
-            - cancel
-            - switch_user

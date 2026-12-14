@@ -1,4 +1,4 @@
 {% trans with {
     '{user}': event.userId | user_name,
-    '{locale}': event.locale.value | locale_name
+    '{locale}': event.locale.value | locale_name | e
 } %}El usuario {user} ha cambiado su idioma preferido a {locale}{% endtrans %}

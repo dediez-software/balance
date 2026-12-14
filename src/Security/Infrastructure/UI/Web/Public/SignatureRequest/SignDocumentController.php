@@ -6,6 +6,7 @@ namespace App\Security\Infrastructure\UI\Web\Public\SignatureRequest;
 
 use App\Security\Application\SignatureRequest\Sign\SignDocumentRequest;
 use App\Security\Application\SignatureRequest\Sign\SignDocumentService;
+use App\Security\Domain\Model\SignatureRequest\AcceptanceRequiredException;
 use App\Security\Domain\Model\SignatureRequest\DocumentModifiedException;
 use App\Security\Domain\Model\SignatureRequest\SignatureAlreadySignedException;
 use App\Security\Domain\Model\SignatureRequest\SignatureRequestNotPendingException;
@@ -47,7 +48,7 @@ class SignDocumentController extends AbstractController
         try {
             $response = $signDocument(new SignDocumentRequest(
                 tokenPlainValue: $token,
-                acceptanceText: $request->request->getString('acceptance_text'),
+                accepted: '1' === $request->request->getString('accepted'),
                 signerIp: $request->getClientIp() ?? '',
                 signerUserAgent: $request->headers->get('User-Agent') ?? '',
                 signerAcceptLanguage: $request->headers->get('Accept-Language') ?? '',
@@ -58,6 +59,10 @@ class SignDocumentController extends AbstractController
             return $this->render('@security/public/sign/invalid.html.twig', [], new Response('', Response::HTTP_NOT_FOUND));
         } catch (SignatureAlreadySignedException) {
             return $this->redirectToRoute('public_sign_view', ['token' => $token]);
+        } catch (AcceptanceRequiredException) {
+            return $this->render('@security/public/signing/acceptance-required.html.twig', [
+                'returnUrl' => $this->generateUrl('public_sign_view', ['token' => $token]),
+            ], new Response('', Response::HTTP_UNPROCESSABLE_ENTITY));
         } catch (DocumentModifiedException) {
             return $this->render('@security/public/signing/document-modified.html.twig', [], new Response('', Response::HTTP_CONFLICT));
         }

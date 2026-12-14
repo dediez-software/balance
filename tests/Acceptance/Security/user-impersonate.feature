@@ -123,3 +123,21 @@ Feature:
         When I go to "/es/?_switch_user=user1@dediez.software" with csrf token "switch_user"
         Then the response redirects to "/es/"
         Then the redirection does not contain "_token"
+
+    Scenario: A forged link does not switch the user
+        Given user "superadmin@dediez.software" with role "ROLE_SUPER_ADMIN" exists
+        Given user "user1@dediez.software" with role "ROLE_USER" exists
+        When I am logged as "superadmin@dediez.software"
+        When I follow the forged link "/es/?_switch_user=user1@dediez.software&_token=csrf-token"
+        Then the response status should be 403
+        When I go to "/es/profile"
+        Then I do not see a text "Suplantando a"
+
+    Scenario: An image does not switch the user even with a valid token
+        Given user "superadmin@dediez.software" with role "ROLE_SUPER_ADMIN" exists
+        Given user "user1@dediez.software" with role "ROLE_USER" exists
+        When I am logged as "superadmin@dediez.software"
+        When my browser loads the image "/es/?_switch_user=user1@dediez.software" with csrf token "switch_user"
+        Then the response status should be 403
+        When I go to "/es/profile"
+        Then I do not see a text "Suplantando a"

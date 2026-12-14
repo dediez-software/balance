@@ -7,7 +7,9 @@ namespace App\Tests\Unit\Security\Domain\Model\SignatureEnvelope;
 use App\Security\Domain\Model\Account\AccountId;
 use App\Security\Domain\Model\SignatureEnvelope\SignatureEnvelope;
 use App\Security\Domain\Model\SignatureEnvelope\SignatureEnvelopeId;
+use App\Security\Domain\Model\SignatureEnvelope\SignatureEnvelopeSignerSigned;
 use App\Security\Domain\Model\SignatureEnvelope\SigningContext;
+use App\Security\Domain\Model\SignatureRequest\AcceptanceText;
 use App\Security\Domain\Model\SignatureRequest\DocumentReference;
 use App\Security\Domain\Model\SignatureRequest\NotificationChannel;
 use App\Security\Domain\Model\SignatureRequest\Signer;
@@ -50,6 +52,30 @@ class SignatureEnvelopeMother
 
         self::signAll($envelope);
         self::complete($envelope);
+
+        return $envelope;
+    }
+
+    public static function withFirstSignedWithoutAcceptanceText(?DocumentReference $documentToSign = null): SignatureEnvelope
+    {
+        $id = (string) SignatureEnvelopeId::generate();
+        $signed = self::from(id: $id, documentToSign: $documentToSign);
+        self::signCurrent($signed);
+
+        $envelope = self::from(id: $id, documentToSign: $documentToSign);
+
+        foreach ($signed->recordedEvents() as $event) {
+            if (!$event instanceof SignatureEnvelopeSignerSigned) {
+                continue;
+            }
+
+            $payload = $event->payload();
+            unset($payload['acceptanceText'], $payload['acceptanceLocale']);
+
+            $envelope->applySignatureEnvelopeSignerSigned(
+                SignatureEnvelopeSignerSigned::rebuildFromPayload($event->id(), $event->occurredOn(), $payload),
+            );
+        }
 
         return $envelope;
     }
@@ -130,7 +156,7 @@ class SignatureEnvelopeMother
         $envelope->sign(
             tokenHash: Token::hashFor(self::tokenFor($envelope), $appSecret),
             context: self::context(),
-            acceptanceTextSha256: hash('sha256', 'He leído y acepto el contenido del documento.'),
+            acceptanceText: self::acceptanceText(),
             signedAt: new \DateTimeImmutable('NOW'),
             appSecret: $appSecret,
             nextToken: $nextToken,
@@ -191,6 +217,11 @@ class SignatureEnvelopeMother
         }
 
         return new Token(hash: Token::hashFor($plainValue, $appSecret), plainValue: $plainValue);
+    }
+
+    public static function acceptanceText(): AcceptanceText
+    {
+        return new AcceptanceText('He leído y acepto el contenido del documento.', Locale::Spanish);
     }
 
     public static function context(): SigningContext

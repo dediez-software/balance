@@ -17,6 +17,7 @@ use App\Security\Infrastructure\FileStorage\LocalEnvelopeFileStorage;
 use App\Security\Infrastructure\Persistence\InMemory\Repository\InMemorySignatureEnvelopeRepository;
 use App\Security\Infrastructure\Timestamp\InMemoryTimestampAuthority;
 use App\Shared\Domain\Event\DomainEventPublisher;
+use App\Tests\Unit\Security\Application\Signature\StubAcceptanceTextProvider;
 use App\Tests\Unit\Security\Domain\Model\SignatureEnvelope\SignatureEnvelopeMother;
 use App\Tests\Unit\Security\Domain\Model\SignatureEnvelope\SignatureEnvelopeRepositoryMother;
 use App\Tests\Unit\Security\Domain\Model\SignatureEnvelope\SpyAuditTrailGenerator;
@@ -136,6 +137,17 @@ class VerifySignatureEnvelopeServiceTest extends TestCase
         $this->assertTrue($verification->isValid());
     }
 
+    public function testASignaturePreviousToTheAcceptedTextIsValid(): void
+    {
+        $envelope = SignatureEnvelopeMother::withFirstSignedWithoutAcceptanceText(DocumentReference::fromPath($this->documentPath));
+        $this->repository->add($envelope);
+
+        $verification = $this->verify($envelope);
+
+        $this->assertSame([1 => true], $verification->signatureResults());
+        $this->assertTrue($verification->isValid());
+    }
+
     public function testNotFoundThrows(): void
     {
         $this->expectException(\InvalidArgumentException::class);
@@ -175,8 +187,9 @@ class VerifySignatureEnvelopeServiceTest extends TestCase
             $this->fileStorage,
             $this->timestampAuthority,
             new ImpersonationGuard(new StubCurrentSessionImpersonationProvider()),
+            new StubAcceptanceTextProvider(),
             SignatureEnvelopeMother::APP_SECRET,
-        ))(new SignSignatureEnvelopeRequest($token, 'He leído y acepto el contenido del documento.', SignatureEnvelopeMother::context()));
+        ))(new SignSignatureEnvelopeRequest($token, true, SignatureEnvelopeMother::context()));
     }
 
     private function verify(SignatureEnvelope $envelope): EnvelopeVerification

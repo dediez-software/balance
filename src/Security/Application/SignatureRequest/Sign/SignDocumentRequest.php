@@ -8,7 +8,7 @@ class SignDocumentRequest
 {
     public function __construct(
         public string $tokenPlainValue,
-        public string $acceptanceText = '',
+        public bool $accepted = false,
         public string $signerIp = '',
         public string $signerUserAgent = '',
         public string $signerAcceptLanguage = '',

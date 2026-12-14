@@ -91,6 +91,19 @@ class AssistantMarkdownExtensionTest extends TestCase
         yield 'protocol relative' => ['//evil.example/x'];
         yield 'absolute own host' => ['https://hydra.test/es/admin/users'];
         yield 'absolute own host with query' => ['https://hydra.test/es/admin/users/remove/1?_token=csrf-token'];
+        yield 'one slash' => ['https:/es/profile/two-factor/disable?_token=csrf-token'];
+        yield 'no slashes' => ['https:es/profile/two-factor/disable'];
+        yield 'three slashes' => ['https:///es/profile/two-factor/disable'];
+        yield 'own host with final dot' => ['https://hydra.test./es'];
+        yield 'own host percent encoded' => ['https://hydra%2Etest/es'];
+        yield 'own host before a backslash' => ['https://hydra.test\\@evil.example/es'];
+    }
+
+    public function testAMailLinkIsKept(): void
+    {
+        $html = self::createSUT()->toHtml('[Escribir](mailto:info@example.com)');
+
+        $this->assertStringContainsString('href="mailto:info@example.com"', $html);
     }
 
     public function testTheCopyTextResolvesReferencesToAbsoluteUrls(): void

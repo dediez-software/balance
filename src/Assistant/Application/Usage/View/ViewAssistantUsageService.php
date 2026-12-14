@@ -5,11 +5,10 @@ declare(strict_types=1);
 namespace App\Assistant\Application\Usage\View;
 
 use App\Assistant\Application\Conversation\ConversationAuthorizer;
-use App\Assistant\Domain\Model\ActionPlan\ActionPlanRepository;
 use App\Assistant\Domain\Model\AssistantUsageRow;
 use App\Assistant\Domain\Model\Conversation\Conversation;
 use App\Assistant\Domain\Model\Conversation\ConversationId;
-use App\Assistant\Domain\Model\Conversation\ConversationRepository;
+use App\Assistant\Domain\Model\UsageEntry\UsageEntryRepository;
 use App\Security\Application\Action;
 use App\Security\Application\User\UserFinder;
 use App\Security\Domain\Model\User\User;
@@ -20,8 +19,7 @@ class ViewAssistantUsageService
     public const string UNKNOWN_MODEL = '---';
 
     public function __construct(
-        private readonly ConversationRepository $conversations,
-        private readonly ActionPlanRepository $plans,
+        private readonly UsageEntryRepository $entries,
         private readonly ConversationAuthorizer $authorizer,
         private readonly UserFinder $userFinder,
     ) {}
@@ -38,9 +36,7 @@ class ViewAssistantUsageService
         $users = [];
         $models = [];
 
-        $rows = [...$this->conversations->usageRowsBetween($from, $to), ...$this->plans->usageRowsBetween($from, $to)];
-
-        foreach ($rows as $row) {
+        foreach ($this->entries->usageRowsBetween($from, $to) as $row) {
             $totals = $this->sum($totals, $row);
 
             $day = $row->day->format('Y-m-d');

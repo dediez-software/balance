@@ -1,4 +1,4 @@
 {% trans with {
-    '{account}': event.accountId,
-    '{name}': event.name
+    '{account}': event.accountId | e,
+    '{name}': event.name | e
 } %}La cuenta {account} ahora se llama {name}{% endtrans %}

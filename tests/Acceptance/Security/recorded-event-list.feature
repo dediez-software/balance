@@ -54,3 +54,26 @@ Feature:
         Then I see a text "ha entrado en el sistema"
         Then I do not see a text "Asistente IA</span>"
         Then I do not see a text "Eliminado el usuario"
+
+    Scenario: The name of an uploaded file with HTML is shown as text in the events log
+        Given user "admin@dediez.software" with role "ROLE_ADMIN" exists
+        Given user "user@dediez.software" with role "ROLE_USER" exists
+        When I am logged as "user@dediez.software"
+        When I go to "/es/library/media/upload"
+        When I submit the upload form with file "picture.png" named "<img src=x onerror=alert(1)>"
+        When I am logged as "admin@dediez.software"
+        When I go to "/es/admin/events"
+        Then the response status should be 200
+        Then I see a text "Subido el archivo &lt;img src=x onerror=alert(1)&gt;"
+        Then I do not see a text "<img src=x onerror=alert(1)>"
+
+    Scenario: The identifier of a failed login with HTML is shown as text in the events log
+        Given user "admin@dediez.software" with role "ROLE_ADMIN" exists
+        Given my remember me cookie identifies "<img src=x onerror=alert(1)>"
+        When I go to "/es/recover-password"
+        Then the response status should be 200
+        When I am logged as "admin@dediez.software"
+        When I go to "/es/admin/events"
+        Then the response status should be 200
+        Then I see a text "Intento fallido de login con el usuario &lt;img src=x onerror=alert(1)&gt;"
+        Then I do not see a text "<img src=x onerror=alert(1)>"

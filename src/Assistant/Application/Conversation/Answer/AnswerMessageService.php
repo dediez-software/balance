@@ -10,12 +10,15 @@ use App\Assistant\Application\AssistantSettings;
 use App\Assistant\Application\Conversation\ConversationAuthorizer;
 use App\Assistant\Application\Engine\AssistantPrompts;
 use App\Assistant\Application\Engine\ConversationTranscript;
+use App\Assistant\Application\Engine\DailyBudget;
 use App\Assistant\Application\Engine\Toolbox;
 use App\Assistant\Application\Engine\ToolNotAllowedException;
 use App\Assistant\Application\Engine\ToolOutcome;
 use App\Assistant\Application\Engine\ToolResultContent;
 use App\Assistant\Application\Engine\ToolRunner;
 use App\Assistant\Application\Engine\ToolSchemaBuilder;
+use App\Assistant\Application\Usage\Record\RecordUsageRequest;
+use App\Assistant\Application\Usage\Record\RecordUsageService;
 use App\Assistant\Domain\Model\ActionPlan\ActionPlanFilter;
 use App\Assistant\Domain\Model\ActionPlan\ActionPlanId;
 use App\Assistant\Domain\Model\ActionPlan\ActionPlanRepository;
@@ -27,6 +30,7 @@ use App\Assistant\Domain\Model\Conversation\MessageId;
 use App\Assistant\Domain\Model\Conversation\MessageKind;
 use App\Assistant\Domain\Model\Conversation\MessageStatus;
 use App\Assistant\Domain\Model\Conversation\ToolCallId;
+use App\Assistant\Domain\Model\UsageEntry\UsageSource;
 use App\Security\Application\Action;
 use App\Security\Domain\Model\User\User;
 use App\Shared\Application\Ai\Agent\AiAgentBlock;
@@ -71,6 +75,8 @@ class AnswerMessageService implements CommandHandler
         private ConversationTranscript $transcript,
         private AssistantPrompts $prompts,
         private ProposeActionPlanService $proposePlan,
+        private DailyBudget $budget,
+        private RecordUsageService $recordUsage,
         private AssistantSettings $settings,
         private LiveUpdates $liveUpdates,
         private Clock $clock,
@@ -138,6 +144,8 @@ class AnswerMessageService implements CommandHandler
                 return false;
             }
 
+            $this->budget->assertAvailable($user);
+
             $step = $this->client->step(new AiAgentRequest(
                 name: 'assistant-query',
                 system: $system,
@@ -147,7 +155,9 @@ class AnswerMessageService implements CommandHandler
                 effort: $this->settings->queryEffort,
             ));
 
-            $usage = $usage->add($this->usageOf($step->usage));
+            $roundUsage = $this->usageOf($step->usage);
+            ($this->recordUsage)(new RecordUsageRequest(UsageSource::Answer, (string) $messageId, $roundUsage), $user);
+            $usage = $usage->add($roundUsage);
 
             if (AiStopReason::EndTurn === $step->stopReason || (AiStopReason::ToolUse === $step->stopReason && [] === $step->toolCalls())) {
                 $text = $step->text();

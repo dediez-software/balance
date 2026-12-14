@@ -1,4 +1,4 @@
-<p>{% trans with {'{status}': status | trans({}, 'systemBackupStatus'), '{failed}': filesFailed} -%}La última copia de seguridad del sistema terminó con el estado «{status}» y {failed} ficheros sin copiar.{%- endtrans %}</p>
+<p>{% trans with {'{status}': status | trans({}, 'systemBackupStatus') | e, '{failed}': filesFailed | e} -%}La última copia de seguridad del sistema terminó con el estado «{status}» y {failed} ficheros sin copiar.{%- endtrans %}</p>
 {% if error %}
     <p><small>{{ error }}</small></p>
 {% endif %}

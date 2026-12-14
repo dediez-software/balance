@@ -1,5 +1,5 @@
 {% trans with {
-    '{id}': event.payload.signatureRequestId,
-    '{channel}': event.payload.notificationChannel,
-    '{destination}': event.payload.maskedDestination
+    '{id}': event.payload.signatureRequestId | e,
+    '{channel}': event.payload.notificationChannel | e,
+    '{destination}': event.payload.maskedDestination | e
 } %}OTP solicitado para la solicitud de firma {id} via {channel} a {destination}{% endtrans %}
