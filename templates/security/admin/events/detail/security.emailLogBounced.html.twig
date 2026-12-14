@@ -1,4 +1,4 @@
 {% trans with {
     '{date}': event.bouncedAt | date('d/m/Y H:i'),
-    '{reason}': event.reason
+    '{reason}': event.reason | e
 } %}Email rebotado el {date}: {reason}{% endtrans %}

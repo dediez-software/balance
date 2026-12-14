@@ -7,11 +7,15 @@ namespace App\Assistant\Application\ActionPlan\Execute;
 use App\Assistant\Application\ActionPlan\ActionPlanAuthorizer;
 use App\Assistant\Application\AssistantSettings;
 use App\Assistant\Application\Engine\AssistantPrompts;
+use App\Assistant\Application\Engine\DailyBudget;
+use App\Assistant\Application\Engine\DailyLimitReachedException;
 use App\Assistant\Application\Engine\PlanStepVerifier;
 use App\Assistant\Application\Engine\Toolbox;
 use App\Assistant\Application\Engine\ToolNotAllowedException;
 use App\Assistant\Application\Engine\ToolRunner;
 use App\Assistant\Application\Engine\ToolSchemaBuilder;
+use App\Assistant\Application\Usage\Record\RecordUsageRequest;
+use App\Assistant\Application\Usage\Record\RecordUsageService;
 use App\Assistant\Domain\Model\ActionPlan\ActionPlan;
 use App\Assistant\Domain\Model\ActionPlan\ActionPlanConcurrentlyModifiedException;
 use App\Assistant\Domain\Model\ActionPlan\ActionPlanRepository;
@@ -20,6 +24,7 @@ use App\Assistant\Domain\Model\AssistantUsage;
 use App\Assistant\Domain\Model\Conversation\ConversationRepository;
 use App\Assistant\Domain\Model\Conversation\MessageId;
 use App\Assistant\Domain\Model\Conversation\MessageKind;
+use App\Assistant\Domain\Model\UsageEntry\UsageSource;
 use App\Security\Application\Action;
 use App\Security\Domain\Model\User\User;
 use App\Shared\Application\Ai\Agent\AiAgentBlock;
@@ -61,6 +66,8 @@ class ExecuteActionPlanService implements CommandHandler
         private PlanStepVerifier $verifier,
         private AssistantPrompts $prompts,
         private CurrentAssistantExecution $execution,
+        private DailyBudget $budget,
+        private RecordUsageService $recordUsage,
         private AssistantSettings $settings,
         private LiveUpdates $liveUpdates,
         private Clock $clock,
@@ -79,6 +86,12 @@ class ExecuteActionPlanService implements CommandHandler
 
         if (ActionPlanStatus::Approved !== $plan->status()) {
             return new ExecuteActionPlanResponse($plan->id(), $plan->status());
+        }
+
+        try {
+            $this->budget->assertAvailable($user);
+        } catch (DailyLimitReachedException $exception) {
+            return $this->concludeWithoutBudget($plan, $request->messageId, $user, $exception);
         }
 
         $plan->start($this->clock->now());
@@ -121,6 +134,23 @@ class ExecuteActionPlanService implements CommandHandler
         return $command instanceof ExecuteActionPlanRequest;
     }
 
+    private function concludeWithoutBudget(ActionPlan $plan, MessageId $messageId, User $user, DailyLimitReachedException $exception): ExecuteActionPlanResponse
+    {
+        $now = $this->clock->now();
+        $plan->interrupt($exception->getMessage(), $now);
+
+        try {
+            $this->plans->add($plan);
+        } catch (ActionPlanConcurrentlyModifiedException) {
+            return new ExecuteActionPlanResponse($plan->id(), $plan->status());
+        }
+
+        $this->completeMessage($plan, $messageId, $this->platformText($plan), $now);
+        $this->liveUpdates->touchedForUser($user->id(), self::LIVE_KEY);
+
+        return new ExecuteActionPlanResponse($plan->id(), $plan->status());
+    }
+
     private function conclude(ActionPlan $plan, MessageId $messageId, AssistantUsage $usage, string $finalText, bool $failed): void
     {
         try {
@@ -138,18 +168,23 @@ class ExecuteActionPlanService implements CommandHandler
 
             $this->plans->add($plan);
 
-            $conversation = $this->conversations->find($plan->conversationId());
-            $message = $conversation?->messageOf($messageId);
-
-            if (null !== $conversation && null !== $message && $message->isPending()) {
-                $text = ActionPlanStatus::Executed === $plan->status() && '' !== $finalText ? $finalText : $this->platformText($plan);
-                $conversation->completeMessage($messageId, $text, MessageKind::Execution, $plan->id(), AssistantUsage::none(), $now);
-                $this->conversations->add($conversation);
-            }
+            $text = ActionPlanStatus::Executed === $plan->status() && '' !== $finalText ? $finalText : $this->platformText($plan);
+            $this->completeMessage($plan, $messageId, $text, $now);
         } catch (ActionPlanConcurrentlyModifiedException) {
             return;
         } catch (\Throwable $exception) {
             $this->logger->error('The assistant plan execution could not be concluded', ['planId' => (string) $plan->id(), 'exception' => $exception]);
+        }
+    }
+
+    private function completeMessage(ActionPlan $plan, MessageId $messageId, string $text, \DateTimeImmutable $now): void
+    {
+        $conversation = $this->conversations->find($plan->conversationId());
+        $message = $conversation?->messageOf($messageId);
+
+        if (null !== $conversation && null !== $message && $message->isPending()) {
+            $conversation->completeMessage($messageId, $text, MessageKind::Execution, $plan->id(), AssistantUsage::none(), $now);
+            $this->conversations->add($conversation);
         }
     }
 
@@ -186,7 +221,9 @@ class ExecuteActionPlanService implements CommandHandler
                 return ['', false];
             }
 
-            $usage = $usage->add($this->usageOf($step->usage));
+            $roundUsage = $this->usageOf($step->usage);
+            ($this->recordUsage)(new RecordUsageRequest(UsageSource::Execution, (string) $plan->id(), $roundUsage), $user);
+            $usage = $usage->add($roundUsage);
             $messages[] = $step->message;
             $calls = $step->toolCalls();
 

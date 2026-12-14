@@ -1,4 +1,4 @@
 {% trans with {
-    '{account}': event.accountId,
+    '{account}': event.accountId | e,
     '{user}': element.userId | user_name
 } %}Eliminada la cuenta "{account}" por el usuario {user}{% endtrans %}

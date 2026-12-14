@@ -115,6 +115,8 @@ class TcpdfAuditTrailGenerator implements AuditTrailGenerator
                 . $this->escape($this->trans('Sello')) . ': ' . $this->escape($signer->seal() ?? '---') . '<br/>'
                 . $this->escape($this->trans('Navegador')) . ': ' . $this->escape($signer->signedUserAgent() ?? '---') . '<br/>'
                 . $this->escape($this->trans('Idioma del navegador')) . ': ' . $this->escape($signer->signedAcceptLanguage() ?? '---') . '<br/>'
+                . $this->escape($this->trans('Texto aceptado')) . ': ' . $this->escape($signer->acceptanceText() ?? '---') . '<br/>'
+                . $this->escape($this->trans('Idioma del texto aceptado')) . ': ' . $this->escape($signer->acceptanceLocale()->value ?? '---') . '<br/>'
                 . $this->escape($this->trans('Hash SHA-256 del texto aceptado')) . ': ' . $this->escape($signer->acceptanceTextSha256() ?? '---') . '<br/>'
                 . $this->escape($this->trans('Huella sellada')) . ': ' . $this->escape($signer->isSigned() ? $envelope->timestampImprintFor($signer) : '---') . '<br/>'
                 . $this->escape($this->trans('Sello de tiempo')) . ': ' . $this->escape($signer->timestampSha256() ?? $this->trans('no disponible'))

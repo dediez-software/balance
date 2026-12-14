@@ -1,2 +1,2 @@
-<p>{% trans with {'{failed}': failed} -%}La última copia de seguridad de la biblioteca terminó con {failed} archivos sin copiar. Revisa el resultado con el comando library:backup:run.{%- endtrans %}</p>
+<p>{% trans with {'{failed}': failed | e} -%}La última copia de seguridad de la biblioteca terminó con {failed} archivos sin copiar. Revisa el resultado con el comando library:backup:run.{%- endtrans %}</p>
 <p><small>{{ error }}</small></p>

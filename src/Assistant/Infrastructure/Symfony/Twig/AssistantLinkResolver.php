@@ -10,6 +10,10 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 class AssistantLinkResolver
 {
+    private const string UNSAFE_CHARACTERS_PATTERN = '/[\\\\\s\x00-\x1F\x7F]/';
+    private const string WEB_SCHEME_PATTERN = '#^https?://#i';
+    private const string HOST_PATTERN = '/^[a-z0-9.-]+$/iD';
+
     /** @param list<string> $documentRoutes */
     public function __construct(
         private readonly UrlGeneratorInterface $urlGenerator,
@@ -34,15 +38,19 @@ class AssistantLinkResolver
         return in_array($name, $this->documentRoutes, true);
     }
 
-    public function isInternal(string $url): bool
+    public function isExternal(string $url): bool
     {
-        $host = parse_url($url, PHP_URL_HOST);
-
-        if (!is_string($host) || '' === $host) {
+        if (1 === preg_match(self::UNSAFE_CHARACTERS_PATTERN, $url) || 1 !== preg_match(self::WEB_SCHEME_PATTERN, $url)) {
             return false;
         }
 
-        return 0 === strcasecmp($host, $this->urlGenerator->getContext()->getHost());
+        $host = parse_url($url, PHP_URL_HOST);
+
+        if (!is_string($host) || null !== parse_url($url, PHP_URL_USER) || 1 !== preg_match(self::HOST_PATTERN, $host)) {
+            return false;
+        }
+
+        return 0 !== strcasecmp(rtrim($host, '.'), rtrim($this->urlGenerator->getContext()->getHost(), '.'));
     }
 
     public function resolve(string $href, bool $absolute = false): ?string

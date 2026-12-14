@@ -1,4 +1,4 @@
 {% trans with {
-    '{property}': event.name,
+    '{property}': event.name | e,
     '{user}': element.userId | user_name
 } %}La propiedad {property} ha sido desvinculada del establecimiento externo por el usuario {user}{% endtrans %}

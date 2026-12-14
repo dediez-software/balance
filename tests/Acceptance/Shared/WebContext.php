@@ -143,6 +143,27 @@ final class WebContext implements Context
         ]);
     }
 
+    #[When('I follow the forged link :path')]
+    public function iFollowTheForgedLink(string $path): void
+    {
+        $this->client->request('GET', $path, [
+            'HTTP_SEC_FETCH_SITE' => 'same-origin',
+            'HTTP_SEC_FETCH_DEST' => 'document',
+        ]);
+    }
+
+    #[When('my browser loads the image :path with csrf token :tokenId')]
+    public function myBrowserLoadsTheImageWithCsrfToken(string $path, string $tokenId): void
+    {
+        $token = $this->client->csrfToken($tokenId);
+        $separator = str_contains($path, '?') ? '&' : '?';
+
+        $this->client->request('GET', $path . $separator . '_token=' . urlencode($token), [
+            'HTTP_SEC_FETCH_SITE' => 'same-origin',
+            'HTTP_SEC_FETCH_DEST' => 'image',
+        ]);
+    }
+
     #[When('I press :text')]
     public function iPress(string $text): void
     {

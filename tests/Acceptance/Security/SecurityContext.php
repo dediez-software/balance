@@ -23,6 +23,7 @@ use App\Security\Domain\Model\RecordedEvent\RecordedEventFilter;
 use App\Security\Domain\Model\RecordedEvent\RecordedEventRepository;
 use App\Security\Domain\Model\SignatureEnvelope\EnvelopeFileStorage;
 use App\Security\Domain\Model\SignatureEnvelope\SignatureEnvelope;
+use App\Security\Domain\Model\SignatureEnvelope\SignatureEnvelopeId;
 use App\Security\Domain\Model\SignatureEnvelope\SignatureEnvelopeRepository;
 use App\Security\Domain\Model\SignatureRequest\DocumentReference;
 use App\Security\Domain\Model\SignatureRequest\NotificationChannel;
@@ -38,6 +39,7 @@ use App\Security\Domain\Model\User\Role;
 use App\Security\Domain\Model\User\TwoFactorMethod;
 use App\Security\Domain\Model\User\User;
 use App\Security\Domain\Model\User\UserId;
+use App\Security\Domain\Model\User\UserRegistered;
 use App\Security\Domain\Model\User\UserRepository;
 use App\Security\Infrastructure\Integration\AccountSynchronizedHandler;
 use App\Security\Infrastructure\Integration\UserSynchronizedHandler;
@@ -46,6 +48,7 @@ use App\Security\Infrastructure\Sso\Bioscore\InMemory\InMemoryBioscoreJwtDecoder
 use App\Security\Infrastructure\Sso\InMemory\InMemorySsoProvider;
 use App\Security\Infrastructure\Sso\SsoProviderRegistry;
 use App\Security\Infrastructure\Symfony\Event\UserLogged;
+use App\Security\Infrastructure\Symfony\Security\SecurityUser;
 use App\Security\Infrastructure\Symfony\Security\TwoFactor\InMemoryTotpAuthenticator;
 use App\Security\Infrastructure\Symfony\Security\TwoFactor\InMemoryTwoFactorPolicy;
 use App\Security\Infrastructure\Timestamp\InMemoryTimestampAuthority;
@@ -519,6 +522,26 @@ final class SecurityContext implements Context
         ));
     }
 
+    #[Given('the registration of user :username with id :id has been recorded')]
+    public function theRegistrationOfUserWithIdHasBeenRecorded(string $username, string $id): void
+    {
+        $this->getRecordedEventRepository()->add(RecordedEventMother::from(
+            userId: new UserId($id),
+            event: new UserRegistered(new UserId($id), $username, 'password'),
+        ));
+    }
+
+    #[Given('my remember me cookie identifies :identifier')]
+    public function myRememberMeCookieIdentifies(string $identifier): void
+    {
+        $this->client->setCookie('REMEMBERME', implode(':', [
+            str_replace('\\', '.', SecurityUser::class),
+            base64_encode($identifier),
+            (string) (time() + 3600),
+            'forged-signature',
+        ]));
+    }
+
     #[Given('user with id :id has been removed by the assistant execution :executionId')]
     public function userWithIdHasBeenRemovedByTheAssistantExecution(string $id, string $executionId): void
     {
@@ -778,6 +801,28 @@ final class SecurityContext implements Context
         $this->setOtpVerifiedInSession($plainValue);
     }
 
+    #[Given('signature request with id :id and account :accountId and token :plainValue and a readable document exists')]
+    public function signatureRequestWithTokenAndReadableDocumentExists(string $id, string $accountId, string $plainValue): void
+    {
+        $path = sprintf('%s/signature-request-%s.pdf', sys_get_temp_dir(), $id);
+
+        $pdf = new \TCPDF();
+        $pdf->AddPage();
+        $pdf->Output($path, 'F');
+
+        $signatureRequest = new SignatureRequest(id: new SignatureRequestId($id));
+        $signatureRequest->register(
+            token: new Token(hash: Token::hashFor($plainValue, $this->signatureAppSecret()), plainValue: $plainValue),
+            documentToSign: DocumentReference::fromPath($path),
+            signer: new Signer(name: 'Test Signer', locale: Locale::Spanish, email: 'signer@example.com'),
+            accountId: new AccountId($accountId),
+        );
+
+        $this->getSignatureRequestRepository()->add($signatureRequest);
+
+        $this->setOtpVerifiedInSession($plainValue);
+    }
+
     #[Given('signed signature request with id :id and account :accountId and token :plainValue exists')]
     public function signedSignatureRequestWithTokenExists(string $id, string $accountId, string $plainValue): void
     {
@@ -846,6 +891,46 @@ final class SecurityContext implements Context
         );
 
         $this->getSignatureRequestRepository()->add($signatureRequest);
+    }
+
+    #[When('I accept the document and sign it')]
+    public function iAcceptTheDocumentAndSignIt(): void
+    {
+        $this->submitTheSignature(['accepted' => '1']);
+    }
+
+    #[When('I accept the document with the manipulated text :text and sign it')]
+    public function iAcceptTheDocumentWithTheManipulatedTextAndSignIt(string $text): void
+    {
+        $this->submitTheSignature(['accepted' => '1', 'acceptance_text' => $text]);
+    }
+
+    /** @param array<string, string> $values */
+    private function submitTheSignature(array $values): void
+    {
+        $form = $this->client->getCrawler()->filter('form')->form();
+
+        $this->client->requestWithFiles($form->getMethod(), $form->getUri(), [...$form->getPhpValues(), ...$values]);
+    }
+
+    #[Then('the signer :position of signature envelope :id has accepted the text :text in :locale')]
+    public function theSignerOfSignatureEnvelopeHasAcceptedTheText(int $position, string $id, string $text, string $locale): void
+    {
+        $signer = $this->getSignatureEnvelopeRepository()->find(new SignatureEnvelopeId($id))?->signerAt($position);
+
+        Assert::assertTrue($signer?->isSigned());
+        Assert::assertSame($text, $signer->acceptanceText());
+        Assert::assertSame($locale, $signer->acceptanceLocale()?->value);
+        Assert::assertSame(hash('sha256', $text), $signer->acceptanceTextSha256());
+    }
+
+    #[Then('the signature request :id has been signed accepting the text :text')]
+    public function theSignatureRequestHasBeenSignedAcceptingTheText(string $id, string $text): void
+    {
+        $signatureRequest = $this->getSignatureRequestRepository()->find(new SignatureRequestId($id));
+
+        Assert::assertTrue($signatureRequest?->isSigned());
+        Assert::assertSame(hash('sha256', $text), $signatureRequest->signatureProof()?->acceptanceTextSha256());
     }
 
     #[Then('the signed document of signature request :id is unchanged')]

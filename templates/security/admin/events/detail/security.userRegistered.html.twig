@@ -1,12 +1,12 @@
 {% if event.accountId is not empty %}
     {% trans with {
-        '{user}': event.username,
-        '{account}': event.accountId | account_name,
+        '{user}': event.username | e,
+        '{account}': event.accountId | account_name | e,
         '{actor}': element.userId | user_name
     } %}Registrado el usuario {user} para la cuenta {account} por el usuario {actor}{% endtrans %}
 {% else %}
     {% trans with {
-        '{user}': event.username,
+        '{user}': event.username | e,
         '{actor}': element.userId | user_name
     } %}Registrado el usuario {user} sin cuenta por el usuario {actor}{% endtrans %}
 {% endif %}

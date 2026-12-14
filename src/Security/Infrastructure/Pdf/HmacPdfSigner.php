@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Security\Infrastructure\Pdf;
 
+use App\Security\Domain\Model\SignatureRequest\AcceptanceText;
 use App\Security\Domain\Model\SignatureRequest\DocumentReference;
 use App\Security\Domain\Model\SignatureRequest\PdfSigner;
 use App\Security\Domain\Model\SignatureRequest\SignatureProof;
@@ -25,7 +26,7 @@ class HmacPdfSigner implements PdfSigner
         private TranslatorInterface $translator,
     ) {}
 
-    public function sign(DocumentReference $source, string $destinationPath, SignatureRequest $request, \DateTimeImmutable $signedAt, ?string $acceptanceTextSha256 = null): string
+    public function sign(DocumentReference $source, string $destinationPath, SignatureRequest $request, \DateTimeImmutable $signedAt, AcceptanceText $acceptanceText): string
     {
         $sourceFile = $source->path();
         if (null === $sourceFile || !is_readable($sourceFile)) {
@@ -53,7 +54,7 @@ class HmacPdfSigner implements PdfSigner
         }
 
         try {
-            $this->appendAttestationPage($pdf, $request, $source, $signedAt, $acceptanceTextSha256);
+            $this->appendAttestationPage($pdf, $request, $source, $signedAt, $acceptanceText);
             $pdf->Output($destinationPath, 'F');
         } finally {
             if (null !== $compatPath) {
@@ -101,7 +102,7 @@ class HmacPdfSigner implements PdfSigner
         SignatureRequest $request,
         DocumentReference $source,
         \DateTimeImmutable $signedAt,
-        ?string $acceptanceTextSha256,
+        AcceptanceText $acceptanceText,
     ): void {
         $pdf->AddPage();
         $pdf->setFont('helvetica', 'B', 14);
@@ -118,7 +119,9 @@ class HmacPdfSigner implements PdfSigner
             $this->translator->trans('Fecha y hora (UTC)') => $signedAt->setTimezone(new \DateTimeZone('UTC'))->format(\DateTimeInterface::ATOM),
             $this->translator->trans('Hash documento original (SHA-256)') => $source->sha256() ?? 'n/a',
             $this->translator->trans('Documento original') => $source->filename() ?? 'document.pdf',
-            $this->translator->trans('Hash del texto de aceptacion (SHA-256)') => $acceptanceTextSha256 ?? 'n/a',
+            $this->translator->trans('Texto aceptado') => $acceptanceText->text(),
+            $this->translator->trans('Idioma del texto aceptado') => $acceptanceText->locale()->value,
+            $this->translator->trans('Hash del texto de aceptacion (SHA-256)') => $acceptanceText->sha256(),
         ];
 
         foreach ($rows as $label => $value) {

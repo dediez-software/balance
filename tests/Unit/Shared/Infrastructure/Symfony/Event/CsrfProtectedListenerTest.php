@@ -35,6 +35,13 @@ class CsrfProtectedListenerTest extends TestCase
         $this->createSUT()($this->eventFor($this->request(self::VALID_TOKEN, 'iframe')));
     }
 
+    public function testAScriptRequestIsRefusedEvenWithAValidToken(): void
+    {
+        $this->expectException(AccessDeniedHttpException::class);
+
+        $this->createSUT()($this->eventFor($this->request(self::VALID_TOKEN, 'script')));
+    }
+
     public function testACrossSiteRequestIsRefusedEvenWithAValidToken(): void
     {
         $this->expectException(AccessDeniedHttpException::class);
@@ -139,11 +146,14 @@ class CsrfProtectedListenerTest extends TestCase
     private function eventFor(Request $request, bool $protected = true): ControllerEvent
     {
         $kernel = $this->createMock(HttpKernelInterface::class);
-        $controller = static fn(): Response => new Response();
+        $controller = $protected ? new class {
+            #[CsrfProtected('remove')]
+            public function __invoke(): Response
+            {
+                return new Response();
+            }
+        } : static fn(): Response => new Response();
 
-        $event = new ControllerEvent($kernel, $controller, $request, HttpKernelInterface::MAIN_REQUEST);
-        $event->setController($controller, $protected ? [CsrfProtected::class => [new CsrfProtected(self::TOKEN_ID)]] : []);
-
-        return $event;
+        return new ControllerEvent($kernel, $controller, $request, HttpKernelInterface::MAIN_REQUEST);
     }
 }

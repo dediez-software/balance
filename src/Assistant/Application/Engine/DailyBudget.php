@@ -5,29 +5,22 @@ declare(strict_types=1);
 namespace App\Assistant\Application\Engine;
 
 use App\Assistant\Application\AssistantSettings;
-use App\Assistant\Domain\Model\ActionPlan\ActionPlanRepository;
 use App\Assistant\Domain\Model\AssistantUsage;
-use App\Assistant\Domain\Model\Conversation\ConversationRepository;
+use App\Assistant\Domain\Model\UsageEntry\UsageEntryRepository;
 use App\Security\Domain\Model\User\User;
 use App\Shared\Application\Clock\Clock;
 
 class DailyBudget
 {
     public function __construct(
-        private readonly ConversationRepository $conversations,
-        private readonly ActionPlanRepository $plans,
+        private readonly UsageEntryRepository $entries,
         private readonly AssistantSettings $settings,
         private readonly Clock $clock,
     ) {}
 
     public function spentToday(User $user): string
     {
-        $since = $this->clock->now()->setTime(0, 0);
-
-        return AssistantUsage::formatCost(
-            (float) $this->conversations->costOfUserSince($user->id(), $since)
-            + (float) $this->plans->costOfUserSince($user->id(), $since),
-        );
+        return $this->entries->costOfUserSince($user->id(), $this->clock->now()->setTime(0, 0));
     }
 
     public function limit(): string

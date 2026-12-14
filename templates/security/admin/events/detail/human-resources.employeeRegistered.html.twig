@@ -1,5 +1,5 @@
 {% trans with {
-    '{name}': element.payload['name'],
-    '{email}': element.payload['email'],
+    '{name}': element.payload['name'] | e,
+    '{email}': element.payload['email'] | e,
     '{actor}': element.userId | user_name
 } %}Employee {name} ({email}) was registered by {actor}{% endtrans %}

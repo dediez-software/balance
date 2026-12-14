@@ -1,3 +1,4 @@
+# Enable stateless CSRF protection for forms and logins
 framework:
     form:
         csrf_protection:

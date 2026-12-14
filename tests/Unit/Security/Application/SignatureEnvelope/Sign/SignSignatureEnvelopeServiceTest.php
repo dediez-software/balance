@@ -16,6 +16,7 @@ use App\Security\Domain\Model\SignatureEnvelope\SignatureEnvelopeId;
 use App\Security\Domain\Model\SignatureEnvelope\SignatureEnvelopeSignerNotified;
 use App\Security\Domain\Model\SignatureEnvelope\SignatureEnvelopeStatus;
 use App\Security\Domain\Model\SignatureEnvelope\SignerAlreadySignedException;
+use App\Security\Domain\Model\SignatureRequest\AcceptanceRequiredException;
 use App\Security\Domain\Model\SignatureRequest\DocumentReference;
 use App\Security\Domain\Model\SignatureRequest\SignatureTokenInvalidException;
 use App\Security\Domain\Model\SignatureRequest\SigningWhileImpersonatingException;
@@ -23,6 +24,8 @@ use App\Security\Infrastructure\FileStorage\LocalEnvelopeFileStorage;
 use App\Security\Infrastructure\Persistence\InMemory\Repository\InMemorySignatureEnvelopeRepository;
 use App\Security\Infrastructure\Timestamp\InMemoryTimestampAuthority;
 use App\Shared\Domain\Event\DomainEventPublisher;
+use App\Shared\Domain\Model\Locale\Locale;
+use App\Tests\Unit\Security\Application\Signature\StubAcceptanceTextProvider;
 use App\Tests\Unit\Security\Domain\Model\SignatureEnvelope\SignatureEnvelopeMother;
 use App\Tests\Unit\Security\Domain\Model\SignatureEnvelope\SignatureEnvelopeRepositoryMother;
 use App\Tests\Unit\Security\Domain\Model\SignatureEnvelope\SpyAuditTrailGenerator;
@@ -108,6 +111,40 @@ class SignSignatureEnvelopeServiceTest extends TestCase
         $this->expectException(SignatureTokenInvalidException::class);
 
         $this->sign('token-of-a-waiting-turn');
+    }
+
+    public function testSigningWithoutAcceptingThrows(): void
+    {
+        $envelope = $this->envelope(2);
+        $events = count($this->spy->events());
+
+        try {
+            $this->sign(SignatureEnvelopeMother::tokenFor($envelope), accepted: false);
+            $this->fail('AcceptanceRequiredException was not thrown');
+        } catch (AcceptanceRequiredException) {
+        }
+
+        $this->assertCount($events, $this->spy->events());
+        $this->assertFalse($envelope->signerAt(1)?->isSigned());
+        $this->assertSame(SignatureEnvelopeStatus::Pending, $envelope->status());
+    }
+
+    public function testSigningKeepsTheAcceptedTextWithItsLocaleAndHash(): void
+    {
+        $envelope = $this->envelope(1);
+
+        $signer = $this->sign(SignatureEnvelopeMother::tokenFor($envelope))->signer;
+
+        $this->assertSame(StubAcceptanceTextProvider::TEXT, $signer->acceptanceText());
+        $this->assertSame(Locale::Spanish, $signer->acceptanceLocale());
+        $this->assertSame(hash('sha256', StubAcceptanceTextProvider::TEXT), $signer->acceptanceTextSha256());
+    }
+
+    public function testAnUnknownTokenIsReportedBeforeTheMissingAcceptance(): void
+    {
+        $this->expectException(SignatureTokenInvalidException::class);
+
+        $this->sign('unknown-token', accepted: false);
     }
 
     public function testDoubleSignatureThrows(): void
@@ -224,6 +261,7 @@ class SignSignatureEnvelopeServiceTest extends TestCase
     private function sign(
         string $token,
         StubCurrentSessionImpersonationProvider $sessionImpersonation = new StubCurrentSessionImpersonationProvider(),
+        bool $accepted = true,
     ): SignSignatureEnvelopeResponse {
         return (new SignSignatureEnvelopeService(
             $this->repository,
@@ -231,8 +269,9 @@ class SignSignatureEnvelopeServiceTest extends TestCase
             $this->fileStorage,
             $this->timestampAuthority,
             new ImpersonationGuard($sessionImpersonation),
+            new StubAcceptanceTextProvider(),
             SignatureEnvelopeMother::APP_SECRET,
-        ))(new SignSignatureEnvelopeRequest($token, 'He leído y acepto el contenido del documento.', SignatureEnvelopeMother::context()));
+        ))(new SignSignatureEnvelopeRequest($token, $accepted, SignatureEnvelopeMother::context()));
     }
 
     /** @return list<EnvelopeEvidenceType> */

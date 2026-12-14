@@ -1,0 +1,21 @@
+{% extends '@shared/base.html.twig' %}
+
+{% set page_title = 'Aceptación necesaria' | trans %}
+
+{% block body %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8 text-center">
+            <div class="card">
+                <div class="card-body py-5">
+                    <h3 class="text-danger">{{ 'Debes aceptar el contenido del documento' | trans }}</h3>
+                    <p class="text-muted mt-3">
+                        {{ 'Marca la casilla de aceptación para poder firmar.' | trans }}
+                    </p>
+                    <a href="{{ returnUrl }}" class="btn btn-primary">{{ 'Volver al documento' | trans }}</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

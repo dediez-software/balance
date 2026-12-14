@@ -1,4 +1,4 @@
 {% trans with {
-    '{id}': event.payload.signatureRequestId,
-    '{ip}': event.payload.signerIp
+    '{id}': event.payload.signatureRequestId | e,
+    '{ip}': event.payload.signerIp | e
 } %}Documento de la solicitud de firma {id} visualizado desde {ip}{% endtrans %}

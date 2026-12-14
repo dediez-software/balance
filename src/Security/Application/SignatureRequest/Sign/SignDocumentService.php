@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Security\Application\SignatureRequest\Sign;
 
 use App\Security\Application\Impersonation\ImpersonationGuard;
+use App\Security\Application\Signature\AcceptanceTextProvider;
+use App\Security\Domain\Model\SignatureRequest\AcceptanceRequiredException;
 use App\Security\Domain\Model\SignatureRequest\DocumentModifiedException;
 use App\Security\Domain\Model\SignatureRequest\DocumentReference;
 use App\Security\Domain\Model\SignatureRequest\PdfSigner;
@@ -23,6 +25,7 @@ class SignDocumentService
         private PdfSigner $pdfSigner,
         private SignatureFileStorage $fileStorage,
         private ImpersonationGuard $impersonationGuard,
+        private AcceptanceTextProvider $acceptanceTextProvider,
         #[\SensitiveParameter]
         private string $appSecret = '',
     ) {}
@@ -50,6 +53,10 @@ class SignDocumentService
             throw new SignatureRequestNotPendingException($signatureRequest->id());
         }
 
+        if (!$request->accepted) {
+            throw new AcceptanceRequiredException();
+        }
+
         $destinationPath = $this->fileStorage->getSignedDocumentPath($signatureRequest->id());
         $documentHashAtSigning = $signatureRequest->documentToSign()->sha256() ?? '';
 
@@ -60,16 +67,14 @@ class SignDocumentService
 
         $signedAt = new \DateTimeImmutable('NOW');
 
-        $acceptanceTextSha256 = '' !== $request->acceptanceText
-            ? hash('sha256', $request->acceptanceText)
-            : null;
+        $acceptanceText = $this->acceptanceTextProvider->current();
 
         $proofPayload = $this->pdfSigner->sign(
             source: $signatureRequest->documentToSign(),
             destinationPath: $destinationPath,
             request: $signatureRequest,
             signedAt: $signedAt,
-            acceptanceTextSha256: $acceptanceTextSha256,
+            acceptanceText: $acceptanceText,
         );
 
         $signedDocumentSha256 = hash_file('sha256', $destinationPath);
@@ -91,7 +96,7 @@ class SignDocumentService
             signerIp: $request->signerIp ?: null,
             signerUserAgent: $request->signerUserAgent ?: null,
             signerAcceptLanguage: $request->signerAcceptLanguage ?: null,
-            acceptanceTextSha256: $acceptanceTextSha256,
+            acceptanceTextSha256: $acceptanceText->sha256(),
         );
 
         $documentSigned = new DocumentReference(

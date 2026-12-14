@@ -1,11 +1,11 @@
 {% if event.active %}
     {% trans with {
-        '{account}': event.accountId | account_name,
+        '{account}': event.accountId | account_name | e,
         '{user}': element.userId | user_name
     } %}Activada la cuenta {account} por el usuario {user}{% endtrans %}
 {% else %}
     {% trans with {
-        '{account}': event.accountId | account_name,
+        '{account}': event.accountId | account_name | e,
         '{user}': element.userId | user_name
     } %}Desactivada la cuenta "{account}" por el usuario {user}{% endtrans %}
 {% endif %}

@@ -6,7 +6,7 @@ Feature:
         Given account "MyCompany" with id "mycompany" exists
         Given signature envelope with id "env-history-1" and account "mycompany" and 2 signers and token "env-history-token-1" exists
         When I go to "/es/signing/env-history-token-1"
-        When I press "Firmar documento"
+        When I accept the document and sign it
         When I am logged as "admin@dediez.software"
         When I go to "/es/admin/signatures/env-history-1/history"
         Then the response status should be 200

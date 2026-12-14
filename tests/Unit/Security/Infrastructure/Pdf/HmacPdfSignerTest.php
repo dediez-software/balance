@@ -8,6 +8,7 @@ use App\Security\Domain\Model\SignatureRequest\DocumentReference;
 use App\Security\Domain\Model\SignatureRequest\SignatureProof;
 use App\Security\Infrastructure\Pdf\HmacPdfSigner;
 use App\Shared\Domain\Event\DomainEventPublisher;
+use App\Tests\Unit\Security\Domain\Model\SignatureEnvelope\SignatureEnvelopeMother;
 use App\Tests\Unit\Security\Domain\Model\SignatureRequest\SignatureRequestMother;
 use App\Tests\Unit\Shared\Infrastructure\Symfony\Translation\FakeTranslator;
 use PHPUnit\Framework\TestCase;
@@ -30,7 +31,7 @@ class HmacPdfSignerTest extends TestCase
         $signatureRequest = SignatureRequestMother::registeredSignatureRequest();
         $source = DocumentReference::fromPath($sourcePath);
 
-        $proofPayload = $this->signer->sign($source, $destPath, $signatureRequest, new \DateTimeImmutable());
+        $proofPayload = $this->signer->sign($source, $destPath, $signatureRequest, new \DateTimeImmutable(), SignatureEnvelopeMother::acceptanceText());
 
         $this->assertNotEmpty($proofPayload);
         $this->assertFileExists($destPath);
@@ -62,7 +63,7 @@ class HmacPdfSignerTest extends TestCase
         $signatureRequest = SignatureRequestMother::registeredSignatureRequest();
         $source = DocumentReference::fromPath($sourcePath);
 
-        $proofPayload = $this->signer->sign($source, $destPath, $signatureRequest, new \DateTimeImmutable());
+        $proofPayload = $this->signer->sign($source, $destPath, $signatureRequest, new \DateTimeImmutable(), SignatureEnvelopeMother::acceptanceText());
 
         $signedDocumentSha256 = hash_file('sha256', $destPath);
         $this->assertNotFalse($signedDocumentSha256);
@@ -84,6 +85,44 @@ class HmacPdfSignerTest extends TestCase
 
         @unlink($sourcePath);
         @unlink($destPath);
+    }
+
+    public function testTheAttestationPageIncludesTheAcceptedTextAndItsLocale(): void
+    {
+        $sourcePath = $this->createMinimalPdf();
+        $destPath = tempnam(sys_get_temp_dir(), 'pdf_dst_') . '.pdf';
+
+        $this->signer->sign(
+            DocumentReference::fromPath($sourcePath),
+            $destPath,
+            SignatureRequestMother::registeredSignatureRequest(),
+            new \DateTimeImmutable(),
+            SignatureEnvelopeMother::acceptanceText(),
+        );
+
+        $text = $this->pdfText($destPath);
+
+        $this->assertStringContainsString('Texto aceptado', $text);
+        $this->assertStringContainsString(mb_convert_encoding(SignatureEnvelopeMother::acceptanceText()->text(), 'ISO-8859-1', 'UTF-8'), $text);
+        $this->assertStringContainsString('Idioma del texto aceptado', $text);
+        $this->assertStringContainsString(SignatureEnvelopeMother::acceptanceText()->sha256(), $text);
+
+        @unlink($sourcePath);
+        @unlink($destPath);
+    }
+
+    private function pdfText(string $path): string
+    {
+        $text = '';
+
+        preg_match_all('/stream\r?\n(.*?)\nendstream/s', (string) file_get_contents($path), $matches);
+
+        foreach ($matches[1] as $stream) {
+            $inflated = @gzuncompress($stream);
+            $text .= false !== $inflated ? $inflated : $stream;
+        }
+
+        return $text;
     }
 
     private function createMinimalPdf(): string

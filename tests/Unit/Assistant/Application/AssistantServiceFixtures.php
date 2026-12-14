@@ -19,8 +19,10 @@ use App\Assistant\Application\Engine\PlanStepVerifier;
 use App\Assistant\Application\Engine\Toolbox;
 use App\Assistant\Application\Engine\ToolRunner;
 use App\Assistant\Application\Engine\ToolSchemaBuilder;
+use App\Assistant\Application\Usage\Record\RecordUsageService;
 use App\Assistant\Infrastructure\Persistence\InMemory\Repository\InMemoryActionPlanRepository;
 use App\Assistant\Infrastructure\Persistence\InMemory\Repository\InMemoryConversationRepository;
+use App\Assistant\Infrastructure\Persistence\InMemory\Repository\InMemoryUsageEntryRepository;
 use App\Assistant\Infrastructure\Storage\InMemoryConversationAttachmentStorage;
 use App\Shared\Application\Assistant\CurrentAssistantExecution;
 use App\Shared\Application\CommandBus\CommandBusDispatcher;
@@ -40,6 +42,8 @@ trait AssistantServiceFixtures
     private InMemoryConversationRepository $conversations;
 
     private InMemoryActionPlanRepository $plans;
+
+    private InMemoryUsageEntryRepository $usageEntries;
 
     private InMemoryConversationAttachmentStorage $attachmentStorage;
 
@@ -67,6 +71,7 @@ trait AssistantServiceFixtures
 
         $this->conversations = new InMemoryConversationRepository();
         $this->plans = new InMemoryActionPlanRepository();
+        $this->usageEntries = new InMemoryUsageEntryRepository();
         $this->attachmentStorage = new InMemoryConversationAttachmentStorage();
         $this->client = new InMemoryAiAgentClient();
         $this->liveUpdates = new SpyLiveUpdates();
@@ -87,7 +92,12 @@ trait AssistantServiceFixtures
 
     private function budget(): DailyBudget
     {
-        return new DailyBudget($this->conversations, $this->plans, $this->settings, $this->clock);
+        return new DailyBudget($this->usageEntries, $this->settings, $this->clock);
+    }
+
+    private function recordUsageService(): RecordUsageService
+    {
+        return new RecordUsageService($this->usageEntries, ConversationAuthorizerMother::create(), $this->clock);
     }
 
     private function discardService(): DiscardActionPlanService
@@ -128,6 +138,8 @@ trait AssistantServiceFixtures
             $this->transcript(),
             new AssistantPrompts(),
             $this->proposeService(),
+            $this->budget(),
+            $this->recordUsageService(),
             $this->settings,
             $this->liveUpdates,
             $this->clock,
@@ -158,6 +170,8 @@ trait AssistantServiceFixtures
             new PlanStepVerifier(),
             new AssistantPrompts(),
             $this->execution,
+            $this->budget(),
+            $this->recordUsageService(),
             $this->settings,
             $this->liveUpdates,
             $this->clock,

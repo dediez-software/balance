@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Security\Application\SignatureEnvelope\Sign;
 
 use App\Security\Application\Impersonation\ImpersonationGuard;
+use App\Security\Application\Signature\AcceptanceTextProvider;
 use App\Security\Domain\Model\SignatureEnvelope\AuditTrailGenerator;
 use App\Security\Domain\Model\SignatureEnvelope\DocumentModifiedException;
 use App\Security\Domain\Model\SignatureEnvelope\EnvelopeFileStorage;
@@ -13,6 +14,7 @@ use App\Security\Domain\Model\SignatureEnvelope\SignatureEnvelopeRepository;
 use App\Security\Domain\Model\SignatureEnvelope\SignerAlreadySignedException;
 use App\Security\Domain\Model\SignatureEnvelope\TimestampAuthority;
 use App\Security\Domain\Model\SignatureEnvelope\TimestampUnavailableException;
+use App\Security\Domain\Model\SignatureRequest\AcceptanceRequiredException;
 use App\Security\Domain\Model\SignatureRequest\DocumentReference;
 use App\Security\Domain\Model\SignatureRequest\SignatureTokenInvalidException;
 use App\Security\Domain\Model\SignatureRequest\Token;
@@ -25,6 +27,7 @@ class SignSignatureEnvelopeService
         private EnvelopeFileStorage $fileStorage,
         private TimestampAuthority $timestampAuthority,
         private ImpersonationGuard $impersonationGuard,
+        private AcceptanceTextProvider $acceptanceTextProvider,
         #[\SensitiveParameter]
         private string $appSecret = '',
     ) {}
@@ -51,6 +54,10 @@ class SignSignatureEnvelopeService
             throw new SignatureTokenInvalidException();
         }
 
+        if (!$request->accepted) {
+            throw new AcceptanceRequiredException();
+        }
+
         $currentFileHash = hash_file('sha256', $envelope->documentToSign()->path() ?? '');
 
         if (false === $currentFileHash || !hash_equals($envelope->documentToSign()->sha256() ?? '', $currentFileHash)) {
@@ -62,7 +69,7 @@ class SignSignatureEnvelopeService
         $envelope->sign(
             tokenHash: $tokenHash,
             context: $request->context,
-            acceptanceTextSha256: '' !== $request->acceptanceText ? hash('sha256', $request->acceptanceText) : null,
+            acceptanceText: $this->acceptanceTextProvider->current(),
             signedAt: new \DateTimeImmutable('NOW'),
             appSecret: $this->appSecret,
             nextToken: $nextToken,

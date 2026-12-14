@@ -14,6 +14,7 @@ use App\Assistant\Domain\Model\Conversation\Conversation;
 use App\Assistant\Domain\Model\Conversation\MessageId;
 use App\Assistant\Domain\Model\Conversation\MessageKind;
 use App\Assistant\Domain\Model\Conversation\MessageStatus;
+use App\Assistant\Domain\Model\UsageEntry\UsageSource;
 use App\Assistant\Infrastructure\Persistence\InMemory\Repository\InMemoryConversationRepository;
 use App\Security\Domain\Model\User\User;
 use App\Shared\Application\Ai\Agent\AiAgentBlock;
@@ -23,6 +24,7 @@ use App\Shared\Application\Ai\Agent\AiAgentStep;
 use App\Shared\Application\Ai\Agent\AiStopReason;
 use App\Shared\Application\Ai\Agent\AiToolCall;
 use App\Shared\Application\Ai\AiAttachment;
+use App\Shared\Application\Ai\AiProvider;
 use App\Shared\Application\Ai\AiUsage;
 use App\Shared\Application\Assistant\ToolLink;
 use App\Shared\Application\Assistant\ToolParameter;
@@ -30,6 +32,7 @@ use App\Shared\Application\Assistant\ToolResult;
 use App\Tests\Unit\Assistant\Application\AssistantServiceFixtures;
 use App\Tests\Unit\Assistant\Application\Engine\FakeAssistantTool;
 use App\Tests\Unit\Assistant\Domain\Model\Conversation\ConversationMother;
+use App\Tests\Unit\Assistant\Domain\Model\UsageEntry\UsageEntryMother;
 use App\Tests\Unit\Security\Domain\Model\User\UserMother;
 use PHPUnit\Framework\TestCase;
 
@@ -255,6 +258,79 @@ class AnswerMessageServiceTest extends TestCase
         $this->assertCount(1, $this->client->requests());
         $this->assertSame(0, $conversations->saves);
         $this->assertTrue($this->conversation->messageOf($this->messageId)?->isPending());
+    }
+
+    public function testEveryRoundIsRecordedWithTheIdOfTheMessage(): void
+    {
+        $this->client->enqueueToolCalls(new AiToolCall('t1', 'list_tasks', ['title' => 'DNS']));
+        $this->client->enqueueText('Hay 2 tareas.');
+
+        $this->answer();
+
+        $entries = $this->usageEntries->all();
+        $this->assertCount(2, $entries);
+
+        foreach ($entries as $entry) {
+            $this->assertSame(UsageSource::Answer, $entry->source());
+            $this->assertSame((string) $this->messageId, $entry->sourceId());
+        }
+
+        $this->assertSame('0.000400', $this->budget()->spentToday($this->admin));
+    }
+
+    public function testAMessageStoppedDuringTheCallKeepsTheRecordedCost(): void
+    {
+        $conversations = new class ([(string) $this->conversation->id() => $this->conversation]) extends InMemoryConversationRepository {
+            public bool $stopped = false;
+
+            public function messageStatusOf(MessageId $id): ?MessageStatus
+            {
+                return $this->stopped ? MessageStatus::Failed : parent::messageStatusOf($id);
+            }
+        };
+        $this->conversations = $conversations;
+        $this->client->enqueueUsing(static function () use ($conversations): AiAgentStep {
+            $conversations->stopped = true;
+
+            return new AiAgentStep(new AiAgentMessage(AiAgentRole::Assistant, [AiAgentBlock::toolUse('t1', 'list_tasks', [])]), new AiUsage(AiProvider::Anthropic, 'in-memory', 100, 20, 0, 0, 1.5, 10), AiStopReason::ToolUse);
+        });
+        $this->client->enqueueText('Hay 2 tareas.');
+
+        $this->answer();
+
+        $this->assertCount(1, $this->client->requests());
+        $this->assertSame('1.500000', $this->budget()->spentToday($this->admin));
+    }
+
+    public function testWithTheLimitReachedTheModelIsNotCalled(): void
+    {
+        $this->usageEntries->add(UsageEntryMother::answer($this->admin->id(), '5.000000', $this->clock->now()));
+        $this->client->enqueueText('Hola');
+
+        $this->answer();
+
+        $message = $this->conversation->messageOf($this->messageId);
+        $this->assertCount(0, $this->client->requests());
+        $this->assertSame(MessageStatus::Failed, $message?->status());
+        $this->assertSame('Has alcanzado el límite diario del asistente', $message->error());
+    }
+
+    public function testReachingTheLimitInTheSecondRoundPreventsTheThird(): void
+    {
+        $usage = new AiUsage(AiProvider::Anthropic, 'in-memory', 100, 20, 0, 0, 2.5, 10);
+
+        foreach (['t1', 't2', 't3'] as $id) {
+            $this->client->enqueueStep(new AiAgentStep(new AiAgentMessage(AiAgentRole::Assistant, [AiAgentBlock::toolUse($id, 'list_tasks', [])]), $usage, AiStopReason::ToolUse));
+        }
+
+        $this->answer();
+
+        $message = $this->conversation->messageOf($this->messageId);
+        $this->assertCount(2, $this->client->requests());
+        $this->assertSame(MessageStatus::Failed, $message?->status());
+        $this->assertSame('Has alcanzado el límite diario del asistente', $message->error());
+        $this->assertSame('5.000000', $message->usage()->costUsd());
+        $this->assertSame('5.000000', $this->budget()->spentToday($this->admin));
     }
 
     public function testOverlongToolAndArgumentNamesAreCutToTheColumnLength(): void

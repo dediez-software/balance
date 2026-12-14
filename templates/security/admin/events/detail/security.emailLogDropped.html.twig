@@ -1,4 +1,4 @@
 {% trans with {
     '{date}': event.droppedAt | date('d/m/Y H:i'),
-    '{reason}': event.reason
+    '{reason}': event.reason | e
 } %}Email descartado el {date}: {reason}{% endtrans %}

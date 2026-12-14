@@ -13,6 +13,7 @@ use App\Assistant\Domain\Model\ActionPlan\PlanStepStatus;
 use App\Assistant\Domain\Model\Conversation\Conversation;
 use App\Assistant\Domain\Model\Conversation\MessageId;
 use App\Assistant\Domain\Model\Conversation\MessageKind;
+use App\Assistant\Domain\Model\UsageEntry\UsageSource;
 use App\Assistant\Infrastructure\Persistence\InMemory\Repository\InMemoryActionPlanRepository;
 use App\Security\Domain\Model\User\User;
 use App\Shared\Application\Ai\Agent\AiToolCall;
@@ -27,6 +28,7 @@ use App\Tests\Unit\Assistant\Application\AssistantServiceFixtures;
 use App\Tests\Unit\Assistant\Application\Engine\FakeAssistantTool;
 use App\Tests\Unit\Assistant\Domain\Model\ActionPlan\ActionPlanMother;
 use App\Tests\Unit\Assistant\Domain\Model\Conversation\ConversationMother;
+use App\Tests\Unit\Assistant\Domain\Model\UsageEntry\UsageEntryMother;
 use App\Tests\Unit\Security\Domain\Model\User\UserMother;
 use PHPUnit\Framework\TestCase;
 
@@ -239,6 +241,9 @@ class ExecuteActionPlanServiceTest extends TestCase
         $this->assertCount(1, $this->client->requests());
         $this->assertTrue($this->conversation->messageOf($this->messageId)?->isPending());
         $this->assertNull($this->execution->executionId());
+        $this->assertSame('0.000200', $this->budget()->spentToday($this->admin));
+        $this->assertSame(UsageSource::Execution, $this->usageEntries->all()[0]->source());
+        $this->assertSame((string) $this->plan->id(), $this->usageEntries->all()[0]->sourceId());
     }
 
     public function testAConcurrentStartEndsWithoutRunningAnything(): void
@@ -256,6 +261,53 @@ class ExecuteActionPlanServiceTest extends TestCase
         $this->assertSame([], $this->registerTask->executions);
         $this->assertCount(0, $this->client->requests());
         $this->assertNull($this->execution->executionId());
+    }
+
+    public function testWithTheLimitReachedThePlanFailsWithoutCallingTheModel(): void
+    {
+        $this->usageEntries->add(UsageEntryMother::answer($this->admin->id(), '5.000000', $this->clock->now()));
+        $this->client->enqueueToolCalls($this->registerCall());
+
+        $this->execute();
+
+        $message = $this->conversation->messageOf($this->messageId);
+        $this->assertCount(0, $this->client->requests());
+        $this->assertSame([], $this->registerTask->executions);
+        $this->assertSame(ActionPlanStatus::Failed, $this->plan->status());
+        $this->assertSame('Has alcanzado el límite diario del asistente', $this->plan->failureReason());
+        $this->assertFalse($message?->isPending());
+        $this->assertSame('Se han ejecutado 0 de 2 pasos. Has alcanzado el límite diario del asistente', $message->text());
+        $this->assertCount(1, $this->liveUpdates->touchedForUsers);
+    }
+
+    public function testAConcurrentChangeWithTheLimitReachedLeavesTheMessageUntouched(): void
+    {
+        $this->plans = new class ([(string) $this->plan->id() => $this->plan]) extends InMemoryActionPlanRepository {
+            public function add(ActionPlan $plan): void
+            {
+                throw new ActionPlanConcurrentlyModifiedException($plan->id());
+            }
+        };
+        $this->usageEntries->add(UsageEntryMother::answer($this->admin->id(), '5.000000', $this->clock->now()));
+
+        $this->execute();
+
+        $this->assertCount(0, $this->client->requests());
+        $this->assertTrue($this->conversation->messageOf($this->messageId)?->isPending());
+        $this->assertSame([], $this->liveUpdates->touchedForUsers);
+    }
+
+    public function testAStartedPlanFinishesEvenIfItExceedsTheLimit(): void
+    {
+        $this->usageEntries->add(UsageEntryMother::answer($this->admin->id(), '4.999900', $this->clock->now()));
+        $this->client->enqueueToolCalls($this->registerCall());
+        $this->client->enqueueToolCalls(new AiToolCall('c2', 'add_task_action', ['taskId' => self::TASK_ID, 'text' => 'Bajar TTL']));
+        $this->client->enqueueText('Hecho.');
+
+        $this->execute();
+
+        $this->assertSame(ActionPlanStatus::Executed, $this->plan->status());
+        $this->assertSame('5.000500', $this->budget()->spentToday($this->admin));
     }
 
     public function testOnlyTheFirstCallOfATurnIsExecuted(): void

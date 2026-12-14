@@ -1,4 +1,4 @@
 {% trans with {
-    '{id}': event.payload.signatureEnvelopeId,
-    '{signed}': event.payload.signedCount
+    '{id}': event.payload.signatureEnvelopeId | e,
+    '{signed}': event.payload.signedCount | e
 } %}Solicitud de firma {id} cancelada con {signed} firmas{% endtrans %}

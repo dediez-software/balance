@@ -4121,6 +4121,30 @@
         <source>Esta plataforma recibe las cuentas del ERP: el nombre, el estado, el tipo y la consultora solo se pueden cambiar allí.</source>
         <target>This platform receives the accounts from the ERP: the name, status, type and consultant can only be changed there.</target>
       </trans-unit>
+      <trans-unit id="bZpeb4i" resname="Texto aceptado">
+        <source>Texto aceptado</source>
+        <target>Accepted text</target>
+      </trans-unit>
+      <trans-unit id="FtRcx0R" resname="Idioma del texto aceptado">
+        <source>Idioma del texto aceptado</source>
+        <target>Language of the accepted text</target>
+      </trans-unit>
+      <trans-unit id="LTwW0ba" resname="Aceptación necesaria">
+        <source>Aceptación necesaria</source>
+        <target>Acceptance required</target>
+      </trans-unit>
+      <trans-unit id="Fr9j.5K" resname="Debes aceptar el contenido del documento">
+        <source>Debes aceptar el contenido del documento</source>
+        <target>You must accept the document's contents</target>
+      </trans-unit>
+      <trans-unit id="FPuISDK" resname="Marca la casilla de aceptación para poder firmar.">
+        <source>Marca la casilla de aceptación para poder firmar.</source>
+        <target>Tick the acceptance box to be able to sign.</target>
+      </trans-unit>
+      <trans-unit id="XaMiCBa" resname="Volver al documento">
+        <source>Volver al documento</source>
+        <target>Back to the document</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

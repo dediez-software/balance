@@ -75,3 +75,6 @@ when@test:
 
         App\Assistant\Infrastructure\Persistence\InMemory\Repository\InMemoryActionPlanRepository:
             public: true
+
+        App\Assistant\Infrastructure\Persistence\InMemory\Repository\InMemoryUsageEntryRepository:
+            public: true

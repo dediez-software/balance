@@ -1,4 +1,4 @@
 {% trans with {
-    '{employee}': event.employeeId | employee_name,
+    '{employee}': event.employeeId | employee_name | e,
     '{actor}': element.userId | user_name
 } %}Se ha desvinculado el empleado {employee} de su usuario por el usuario {actor}{% endtrans %}

@@ -1,4 +1,4 @@
 {% trans with {
-    '{destination}': event.destinationId | destination_name,
+    '{destination}': event.destinationId | destination_name | e,
     '{user}': element.userId | user_name
 } %}Se ha eliminado el destino {destination} por el usuario {user}{% endtrans %}

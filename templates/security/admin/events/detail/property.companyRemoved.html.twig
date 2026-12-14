@@ -1,4 +1,4 @@
 {% trans with {
-    '{company}': event.companyId | company_name,
+    '{company}': event.companyId | company_name | e,
     '{user}': element.userId | user_name
 } %}Se ha eliminado la empresa "{company}" por el usuario {user}{% endtrans %}

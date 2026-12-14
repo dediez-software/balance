@@ -71,3 +71,12 @@ Feature:
         Then the response status should be 200
         Then the api token "hyd_removed_user_0000000000000000000000000000" should be revoked
         Then user "admin@dediez.software" should have 1 active api tokens
+
+    Scenario: A forged link does not remove a user
+        Given user "admin@dediez.software" with role "ROLE_ADMIN" exists
+        Given user "user1@dediez.software" with id "333" exists
+        When I am logged as "admin@dediez.software"
+        When I follow the forged link "/es/admin/users/remove/333?_token=csrf-token"
+        Then the response status should be 403
+        When I go to "/es/admin/users"
+        Then I see a text "user1@dediez.software"

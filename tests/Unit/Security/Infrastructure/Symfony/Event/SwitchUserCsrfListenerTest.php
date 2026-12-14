@@ -111,6 +111,26 @@ class SwitchUserCsrfListenerTest extends TestCase
         $this->assertSame('user', $request->query->get('_switch_user'));
     }
 
+    public function testAnImageWithAValidTokenIsDenied(): void
+    {
+        $request = Request::create('/es/users', 'GET', ['_switch_user' => 'user', '_token' => self::VALID_TOKEN]);
+        $request->headers->set('Sec-Fetch-Dest', 'image');
+
+        $this->expectException(AccessDeniedHttpException::class);
+
+        $this->createSUT()($this->eventFor($request));
+    }
+
+    public function testAnImageThatExitsIsAllowed(): void
+    {
+        $request = Request::create('/es/users', 'GET', ['_switch_user' => '_exit']);
+        $request->headers->set('Sec-Fetch-Dest', 'image');
+
+        $this->createSUT()($this->eventFor($request));
+
+        $this->assertSame('_exit', $request->query->get('_switch_user'));
+    }
+
     public function testAValidTokenInThePostBodyIsAllowed(): void
     {
         $request = Request::create('/es/users', 'POST', ['_switch_user' => 'user', '_token' => self::VALID_TOKEN]);

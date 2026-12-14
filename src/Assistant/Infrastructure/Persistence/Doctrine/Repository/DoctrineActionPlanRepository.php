@@ -10,8 +10,6 @@ use App\Assistant\Domain\Model\ActionPlan\ActionPlanFilter;
 use App\Assistant\Domain\Model\ActionPlan\ActionPlanId;
 use App\Assistant\Domain\Model\ActionPlan\ActionPlanRepository;
 use App\Assistant\Domain\Model\ActionPlan\ActionPlanStatus;
-use App\Assistant\Domain\Model\AssistantUsage;
-use App\Assistant\Domain\Model\AssistantUsageRowBuilder;
 use App\Assistant\Domain\Model\Conversation\ConversationId;
 use App\Security\Domain\Model\User\UserId;
 use Doctrine\ORM\AbstractQuery;
@@ -93,49 +91,6 @@ class DoctrineActionPlanRepository implements ActionPlanRepository
             ->getQuery()
             ->getSingleScalarResult()
         ;
-    }
-
-    public function costOfUserSince(UserId $userId, \DateTimeImmutable $since): string
-    {
-        $cost = $this->manager->createQueryBuilder()
-            ->select('COALESCE(SUM(p.usage.costUsd), 0)')
-            ->from(ActionPlan::class, 'p')
-            ->andWhere('p.userId = :userId')
-            ->andWhere('COALESCE(p.finishedAt, p.startedAt, p.proposedAt) >= :since')
-            ->setParameter('userId', $userId)
-            ->setParameter('since', $since)
-            ->getQuery()
-            ->getSingleScalarResult()
-        ;
-
-        return AssistantUsage::formatCost(is_numeric($cost) ? (float) $cost : 0.0);
-    }
-
-    public function usageRowsBetween(?\DateTimeImmutable $from, ?\DateTimeImmutable $to): array
-    {
-        $qb = $this->manager->createQueryBuilder()
-            ->select('p.proposedAt AS proposedAt', 'p.userId AS userId', 'p.usage.model AS model', 'p.usage.inputTokens AS inputTokens', 'p.usage.outputTokens AS outputTokens', 'p.usage.costUsd AS costUsd')
-            ->from(ActionPlan::class, 'p')
-        ;
-
-        if ($from instanceof \DateTimeImmutable) {
-            $qb->andWhere('p.proposedAt >= :from')->setParameter('from', $from);
-        }
-
-        if ($to instanceof \DateTimeImmutable) {
-            $qb->andWhere('p.proposedAt < :to')->setParameter('to', $to);
-        }
-
-        /** @var list<array{proposedAt: \DateTimeImmutable, userId: ?UserId, model: ?string, inputTokens: int, outputTokens: int, costUsd: numeric-string}> $rows */
-        $rows = $qb->getQuery()->getResult(AbstractQuery::HYDRATE_ARRAY);
-
-        $builder = new AssistantUsageRowBuilder();
-
-        foreach ($rows as $row) {
-            $builder->add($row['proposedAt'], $row['userId'], $row['model'], (int) $row['inputTokens'], (int) $row['outputTokens'], (string) $row['costUsd']);
-        }
-
-        return $builder->rows();
     }
 
     private function createQueryBuilderFromFilter(ActionPlanFilter $filter): QueryBuilder

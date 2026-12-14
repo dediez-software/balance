@@ -58,7 +58,7 @@
         {% endif %}
     </div>
     <div class="col-lg-2 d-flex align-items-center justify-content-end">
-        {% trans with {'{number}': totalResults} %}{number} resultados{% endtrans %}
+        {% trans with {'{number}': totalResults | e} %}{number} resultados{% endtrans %}
     </div>
     <div class="col-lg-3">
         <twig:List:Limit limit="{{ limit }}" />

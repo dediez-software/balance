@@ -37,6 +37,8 @@
         <field name="seal" type="string" length="64" nullable="true"/>
         <field name="timestampSha256" type="string" length="64" column="timestamp_sha256" nullable="true"/>
         <field name="downloadTokenHash" type="string" length="64" column="download_token_hash" nullable="true"/>
+        <field name="acceptanceText" type="string" length="255" column="acceptance_text" nullable="true"/>
+        <field name="acceptanceLocale" type="locale" column="acceptance_locale" nullable="true"/>
     </entity>
 
 </doctrine-mapping>

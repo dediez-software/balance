@@ -1,5 +1,5 @@
 {% trans with {
-    '{id}': event.payload.signatureRequestId,
-    '{filename}': event.payload.documentSignedFilename,
-    '{signedAt}': event.payload.proofSignedAt
+    '{id}': event.payload.signatureRequestId | e,
+    '{filename}': event.payload.documentSignedFilename | e,
+    '{signedAt}': event.payload.proofSignedAt | e
 } %}Documento "{filename}" firmado para la solicitud {id} el {signedAt}{% endtrans %}

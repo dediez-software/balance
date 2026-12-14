@@ -1,4 +1,4 @@
 {% trans with {
-    '{user}': event.userId,
+    '{user}': event.userId | e,
     '{actor}': element.userId | user_name
 } %}Eliminado el usuario "{user}" por el usuario {actor}{% endtrans %}

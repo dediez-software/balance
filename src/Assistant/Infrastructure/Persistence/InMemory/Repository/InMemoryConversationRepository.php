@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Assistant\Infrastructure\Persistence\InMemory\Repository;
 
-use App\Assistant\Domain\Model\AssistantUsage;
-use App\Assistant\Domain\Model\AssistantUsageRowBuilder;
 use App\Assistant\Domain\Model\Conversation\Conversation;
 use App\Assistant\Domain\Model\Conversation\ConversationFilter;
 use App\Assistant\Domain\Model\Conversation\ConversationId;
@@ -67,47 +65,6 @@ class InMemoryConversationRepository implements ConversationRepository
     public function totalResultsByFilter(ConversationFilter $filter): int
     {
         return count(array_filter($this->conversations, fn(Conversation $conversation): bool => $this->matches($conversation, $filter)));
-    }
-
-    public function costOfUserSince(UserId $userId, \DateTimeImmutable $since): string
-    {
-        $cost = 0.0;
-
-        foreach ($this->conversations as $conversation) {
-            if (!$conversation->isOf($userId)) {
-                continue;
-            }
-
-            foreach ($conversation->messages() as $message) {
-                if ($message->createdAt() >= $since) {
-                    $cost += (float) $message->usage()->costUsd();
-                }
-            }
-        }
-
-        return AssistantUsage::formatCost($cost);
-    }
-
-    public function usageRowsBetween(?\DateTimeImmutable $from, ?\DateTimeImmutable $to): array
-    {
-        $builder = new AssistantUsageRowBuilder();
-
-        foreach ($this->conversations as $conversation) {
-            foreach ($conversation->messages() as $message) {
-                if (!$message->isAssistant()) {
-                    continue;
-                }
-
-                if (($from instanceof \DateTimeImmutable && $message->createdAt() < $from) || ($to instanceof \DateTimeImmutable && $message->createdAt() >= $to)) {
-                    continue;
-                }
-
-                $usage = $message->usage();
-                $builder->add($message->createdAt(), $conversation->userId(), $usage->model(), $usage->inputTokens(), $usage->outputTokens(), $usage->costUsd());
-            }
-        }
-
-        return $builder->rows();
     }
 
     public function clear(): void

@@ -11,6 +11,7 @@ use App\Security\Application\UnauthorizedActionException;
 use App\Tests\Unit\Assistant\Application\AssistantServiceFixtures;
 use App\Tests\Unit\Assistant\Domain\Model\ActionPlan\ActionPlanMother;
 use App\Tests\Unit\Assistant\Domain\Model\Conversation\ConversationMother;
+use App\Tests\Unit\Assistant\Domain\Model\UsageEntry\UsageEntryMother;
 use App\Tests\Unit\Security\Domain\Model\User\UserMother;
 use PHPUnit\Framework\TestCase;
 
@@ -37,6 +38,19 @@ class RemoveConversationServiceTest extends TestCase
         $this->assertNull($this->conversations->find($conversation->id()));
         $this->assertNull($this->plans->find($plan->id()));
         $this->assertSame([], $this->attachmentStorage->pathsOf($conversation->id()));
+    }
+
+    public function testRemovingTheConversationDoesNotLowerTheSpentOfToday(): void
+    {
+        $admin = UserMother::adminUser();
+        $conversation = ConversationMother::answered($admin->id(), cost: '5.000000');
+        $this->conversations->add($conversation);
+        $this->usageEntries->add(UsageEntryMother::answer($admin->id(), '5.000000', $this->clock->now()));
+
+        $this->service()(new RemoveConversationRequest($conversation->id()), $admin);
+
+        $this->assertNull($this->conversations->find($conversation->id()));
+        $this->assertSame('5.000000', $this->budget()->spentToday($admin));
     }
 
     public function testRejectsAConversationWithAPendingMessage(): void

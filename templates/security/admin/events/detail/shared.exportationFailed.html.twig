@@ -1,4 +1,4 @@
 {% trans with {
-    '{exportationId}': event.exportationId,
-    '{errorMessage}': event.errorMessage
+    '{exportationId}': event.exportationId | e,
+    '{errorMessage}': event.errorMessage | e
 } %}Falló la exportación {exportationId}: {errorMessage}{% endtrans %}

@@ -3,7 +3,7 @@
 {% block content %}
     <h3>{% trans -%}Solicitud de firma de documento{%- endtrans %}</h3>
     <p>
-        {% trans with {'{name}': signerName} -%}
+        {% trans with {'{name}': signerName | e} -%}
             Hola {name}, se ha solicitado tu firma en un documento.
         {%- endtrans %}
     </p>

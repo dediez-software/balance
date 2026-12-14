@@ -111,6 +111,13 @@ services:
     App\Security\Domain\Model\SignatureEnvelope\EnvelopeFileStorage:
         alias: App\Security\Infrastructure\FileStorage\LocalEnvelopeFileStorage
 
+    App\Security\Infrastructure\Signature\TranslatedAcceptanceTextProvider:
+        arguments:
+            $translator: '@translator'
+
+    App\Security\Application\Signature\AcceptanceTextProvider:
+        alias: App\Security\Infrastructure\Signature\TranslatedAcceptanceTextProvider
+
     App\Security\Domain\Model\SignatureEnvelope\AuditTrailGenerator:
         alias: App\Security\Infrastructure\Pdf\TcpdfAuditTrailGenerator
 

@@ -1,12 +1,12 @@
 {% if event.accountId is not null %}
     {% trans with {
-        '{property}': event.name,
-        '{account}': event.accountId | account_name,
+        '{property}': event.name | e,
+        '{account}': event.accountId | account_name | e,
         '{user}': element.userId | user_name
     } %}Se ha registrado la propiedad {property} perteneciente a la cuenta {account} por el usuario {user}{% endtrans %}
 {% else %}
     {% trans with {
-        '{property}': event.name,
+        '{property}': event.name | e,
         '{user}': element.userId | user_name
     } %}Se ha registrado la propiedad {property} sin cuenta asociada por el usuario {user}{% endtrans %}
 {% endif %}

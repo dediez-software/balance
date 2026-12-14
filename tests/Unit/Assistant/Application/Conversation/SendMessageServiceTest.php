@@ -21,6 +21,7 @@ use App\Shared\Application\CommandBus\Priority;
 use App\Tests\Unit\Assistant\Application\AssistantServiceFixtures;
 use App\Tests\Unit\Assistant\Domain\Model\ActionPlan\ActionPlanMother;
 use App\Tests\Unit\Assistant\Domain\Model\Conversation\ConversationMother;
+use App\Tests\Unit\Assistant\Domain\Model\UsageEntry\UsageEntryMother;
 use App\Tests\Unit\Security\Domain\Model\User\UserMother;
 use PHPUnit\Framework\TestCase;
 
@@ -112,7 +113,7 @@ class SendMessageServiceTest extends TestCase
     public function testRejectsWhenTheDailyLimitIsReached(): void
     {
         $admin = UserMother::adminUser();
-        $this->conversations->add(ConversationMother::answered($admin->id(), cost: '5.000000', now: new \DateTimeImmutable('2026-11-11 09:00:00')));
+        $this->usageEntries->add(UsageEntryMother::answer($admin->id(), '5.000000', new \DateTimeImmutable('2026-11-11 09:00:00')));
 
         $this->expectException(DailyLimitReachedException::class);
 

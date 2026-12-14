@@ -1,4 +1,4 @@
 {% trans with {
     '{date}': event.deferredAt | date('d/m/Y H:i'),
-    '{reason}': event.reason
+    '{reason}': event.reason | e
 } %}Email diferido el {date}: {reason}{% endtrans %}

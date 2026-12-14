@@ -1,4 +1,4 @@
 {% trans with {
-    '{brand}': event.name,
+    '{brand}': event.name | e,
     '{user}': element.userId | user_name
 } %}Se ha actualizado la marca {brand} por el usuario {user}{% endtrans %}

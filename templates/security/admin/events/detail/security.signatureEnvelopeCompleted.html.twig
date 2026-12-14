@@ -1,3 +1,3 @@
 {% trans with {
-    '{id}': event.payload.signatureEnvelopeId
+    '{id}': event.payload.signatureEnvelopeId | e
 } %}Solicitud de firma {id} completada: todos los firmantes han firmado{% endtrans %}
